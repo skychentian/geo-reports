@@ -1,0 +1,582 @@
+<!DOCTYPE html><html lang="zh-CN"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CICIDO夕多 GEO 引擎诊断报告</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>:root{
+  --bg:#f5f0eb;--card:#fff;--text:#1a2332;--text2:#5a6474;--accent:#1a2332;
+  --blue:#3b6bce;--green:#2eaa6f;--red:#d94f4f;--orange:#e8913a;--yellow:#f0c75e;
+  --border:#e8e2da;--radius:16px;--shadow:0 2px 12px rgba(0,0,0,.06);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Noto Sans SC",sans-serif;
+  background:var(--bg);color:var(--text);line-height:1.7;font-size:15px}
+
+/* 密码门 */
+#auth-gate{min-height:100vh;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,#f9f5f0,#f0e8dd)}
+.auth-card{background:var(--card);border-radius:var(--radius);padding:48px;max-width:440px;
+  width:90%;box-shadow:var(--shadow);text-align:center}
+.auth-label{font-size:12px;letter-spacing:3px;color:var(--orange);margin-bottom:12px;font-weight:600}
+.auth-card h1{font-size:28px;margin-bottom:8px;color:var(--accent)}
+.auth-desc{color:var(--text2);font-size:13px;margin-bottom:24px}
+.auth-card label{display:block;text-align:left;font-size:13px;color:var(--text2);margin-bottom:6px}
+.auth-card input{width:100%;padding:12px 16px;border:1px solid var(--border);border-radius:8px;
+  font-size:15px;margin-bottom:16px;outline:none}
+.auth-card input:focus{border-color:var(--blue)}
+.auth-card button{background:var(--accent);color:#fff;border:none;padding:12px 32px;
+  border-radius:8px;font-size:15px;cursor:pointer;font-weight:600;width:100%}
+.auth-card button:hover{opacity:.9}
+.auth-err{color:var(--red);font-size:13px;margin-top:8px}
+
+/* Header */
+header{background:var(--accent);color:#fff;padding:48px 0 36px}
+.header-inner{max-width:1200px;margin:0 auto;padding:0 24px}
+header h1{font-size:32px;font-weight:700;margin-bottom:4px}
+.subtitle{font-size:14px;opacity:.7;margin-bottom:24px}
+.meta-row{display:flex;gap:24px;flex-wrap:wrap}
+.meta-item{background:rgba(255,255,255,.1);border-radius:10px;padding:12px 20px;min-width:120px}
+.meta-label{display:block;font-size:11px;opacity:.6;margin-bottom:2px}
+.meta-value{font-size:22px;font-weight:700}
+
+/* Nav */
+#toc{background:var(--card);border-bottom:1px solid var(--border);position:relative;z-index:100}
+#toc.stuck{position:sticky;top:0;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.toc-inner{max-width:1200px;margin:0 auto;padding:0 24px;display:flex;gap:4px;overflow-x:auto}
+.toc-inner a{padding:14px 16px;font-size:13px;color:var(--text2);text-decoration:none;
+  white-space:nowrap;border-bottom:2px solid transparent;transition:.2s}
+.toc-inner a:hover{color:var(--accent);border-bottom-color:var(--accent)}
+
+/* Main */
+main{max-width:1200px;margin:0 auto;padding:24px}
+.card{background:var(--card);border-radius:var(--radius);padding:36px;margin-bottom:24px;
+  box-shadow:var(--shadow)}
+.case-expand{max-height:400px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;
+  margin-top:8px;padding:12px 16px;background:#f8f5f1;font-size:12px;color:var(--text2);
+  line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.card h2{font-size:22px;margin-bottom:20px;display:flex;align-items:center;gap:10px}
+.card h2 .num{background:var(--accent);color:#fff;width:32px;height:32px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+.card h3{font-size:16px;margin:24px 0 12px;color:var(--accent);border-left:3px solid var(--accent);
+  padding-left:12px}
+
+/* KPI Cards */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin:20px 0}
+.kpi-card{border:1px solid var(--border);border-radius:12px;padding:20px;text-align:center}
+.kpi-card .label{font-size:12px;color:var(--text2);margin-bottom:4px}
+.kpi-card .value{font-size:36px;font-weight:800;color:var(--accent)}
+.kpi-card .sub{font-size:12px;color:var(--text2);margin-top:4px}
+.kpi-card.good .value{color:var(--green)}
+.kpi-card.warn .value{color:var(--orange)}
+.kpi-card.bad .value{color:var(--red)}
+
+/* Progress bars */
+.progress-row{display:flex;align-items:center;gap:12px;margin:8px 0}
+.progress-row .plabel{width:110px;font-size:13px;color:var(--text2);flex-shrink:0}
+.progress-bar{flex:1;height:8px;background:#eee;border-radius:4px;overflow:hidden;position:relative}
+.progress-fill{height:100%;border-radius:4px;transition:width .6s}
+.progress-row .pval{width:50px;font-size:13px;font-weight:600;text-align:right}
+.progress-row .ptarget{width:60px;font-size:12px;color:var(--text2);text-align:right}
+
+/* Tables */
+table{width:100%;border-collapse:collapse;font-size:13px;margin:12px 0}
+th{background:#f8f5f1;text-align:left;padding:10px 12px;font-weight:600;
+  border-bottom:2px solid var(--border);color:var(--accent);white-space:nowrap}
+td{padding:10px 12px;border-bottom:1px solid #f0ece6;vertical-align:top}
+tr:hover td{background:#faf8f5}
+.tag{display:inline-block;padding:2px 10px;border-radius:10px;font-size:11px;font-weight:600}
+.tag-p1{background:#fde8e8;color:var(--red)}.tag-p2{background:#fef3e2;color:var(--orange)}
+.tag-p3{background:#e8f5e9;color:var(--green)}.tag-brand{background:#e3edf9;color:var(--blue)}
+
+/* Charts */
+.chart-row{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:20px 0}
+.chart-box{border:1px solid var(--border);border-radius:12px;padding:20px;overflow:hidden}
+.chart-box h4{font-size:14px;color:var(--accent);margin-bottom:4px;font-weight:700}
+.chart-insight{font-size:12px;color:var(--text2);margin:0 0 12px;line-height:1.5;
+  padding:8px 12px;background:#f8f5f1;border-radius:6px;border-left:3px solid var(--orange)}
+canvas{max-height:300px}
+
+/* Collapsible */
+.collapse-btn{background:none;border:1px solid var(--border);border-radius:8px;padding:8px 16px;
+  font-size:13px;color:var(--text2);cursor:pointer;margin:8px 0}
+.collapse-btn:hover{background:#f8f5f1}
+.collapse-content{display:none;margin-top:12px}
+.collapse-content.open{display:block}
+
+/* Case cards */
+.case-card{border:1px solid var(--border);border-radius:12px;padding:20px;margin:12px 0}
+.case-card.positive{border-left:4px solid var(--green)}
+.case-card.negative{border-left:4px solid var(--red)}
+.case-type{font-size:12px;font-weight:700;margin-bottom:8px}
+.case-type.positive{color:var(--green)}.case-type.negative{color:var(--red)}
+.case-quote{background:#f8f5f1;border-radius:8px;padding:12px 16px;font-size:13px;
+  color:var(--text2);margin:8px 0;line-height:1.6}
+
+/* Gantt */
+.gantt{display:grid;grid-template-columns:200px repeat(6,1fr);gap:1px;font-size:12px;margin:16px 0}
+.gantt>div{padding:8px 10px;background:var(--card);border:1px solid #f0ece6}
+.gantt .gh{background:#f8f5f1;font-weight:600;color:var(--accent)}
+.g-plan{background:#e3edf9!important}.g-exec{background:#fef3e2!important}
+.g-done{background:#e8f5e9!important}
+
+/* Diagnosis badge */
+.diagnosis{background:linear-gradient(135deg,#fef9f3,#fdf3e7);border:1px solid #f0dcc6;
+  border-radius:12px;padding:20px 24px;margin:16px 0;font-size:15px;line-height:1.8}
+.diagnosis strong{color:var(--accent)}
+
+/* Footer */
+footer{text-align:center;padding:32px;color:var(--text2);font-size:12px}
+
+@media(max-width:768px){
+  body{font-size:14px}
+  header{padding:28px 0 20px}
+  header h1{font-size:22px}
+  .header-inner,.toc-inner,main{padding:0 16px}
+  .meta-row{flex-direction:column;gap:8px}
+  .meta-item{padding:8px 14px;min-width:auto}
+  .meta-value{font-size:18px}
+  .toc-inner a{padding:10px 12px;font-size:12px}
+  .card{padding:20px 16px;margin-bottom:16px;border-radius:12px}
+  .card h2{font-size:18px}
+  .card h3{font-size:14px}
+  .kpi-grid{grid-template-columns:repeat(2,1fr);gap:10px}
+  .kpi-card .value{font-size:28px}
+  .kpi-card .label{font-size:11px}
+  .chart-row{grid-template-columns:1fr;gap:16px}
+  .chart-box{padding:14px}
+  table{font-size:12px;display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  th,td{padding:8px 10px;white-space:nowrap}
+  .progress-row .plabel{width:80px;font-size:12px}
+  .diagnosis{padding:16px;font-size:13px}
+  .case-expand{max-height:300px}
+  .collapse-btn{font-size:12px;padding:6px 12px}
+  footer{padding:20px 16px}
+}
+</style><script>(function(){const k='geo_report_access::cicido';if(sessionStorage.getItem(k)!=='granted')window.location.replace('./index.html')})();</script>
+</head><body>
+<div id="auth-gate"><div class="auth-card">
+<div class="auth-label">CLIENT REPORT ACCESS</div>
+<h1>CICIDO夕多</h1>
+<p class="auth-desc">该页面已启用密码保护。验证通过后将进入 GEO 引擎诊断报告。</p>
+<label>访问密码</label><input type="password" id="auth-pw" placeholder="请输入访问密码">
+<button onclick="checkPw()">进入报告</button><p id="auth-err" class="auth-err"></p>
+</div></div>
+<div id="report" style="display:none">
+<header><div class="header-inner">
+<h1>CICIDO夕多 GEO 引擎诊断报告</h1>
+<p class="subtitle">基于多平台 AI 搜索引擎的品牌表现分析</p>
+<div class="meta-row"><div class="meta-item"><span class="meta-label">数据日期</span><span class="meta-value">2026-04-13</span></div><div class="meta-item"><span class="meta-label">监控品牌</span><span class="meta-value">CICIDO夕多</span></div><div class="meta-item"><span class="meta-label">监控问题</span><span class="meta-value">30</span></div><div class="meta-item"><span class="meta-label">AI回答数</span><span class="meta-value">150</span></div><div class="meta-item"><span class="meta-label">覆盖平台</span><span class="meta-value">5</span></div></div>
+</div></header><nav id="toc"><div class="toc-inner"><a href="#sec1">管理层摘要</a><a href="#sec2">监控范围</a><a href="#sec3">诊断结果</a><a href="#sec4">平台分析</a><a href="#sec5">竞品格局</a><a href="#sec6">品类洞察</a><a href="#sec7">信源结构</a><a href="#sec8">诊断改进</a><a href="#sec9">预期效果</a></div></nav>
+<main>
+<section id="sec1" class="card">
+<h2><span class="num">1</span>管理层摘要</h2>
+<div class="diagnosis" style="font-size:14px">
+<ul style="list-style:disc;padding-left:20px;display:flex;flex-direction:column;gap:12px">
+<li><strong>统计口径：</strong>本报告按「CICIDO夕多」及其同主体写法合并统计。本期按 <strong>30 条问题</strong> × <strong>5 个平台</strong> = <strong>150 条有效回答</strong> 统计，后续复测建议沿用同口径。</li>
+
+<li><strong>认知现状：</strong>当前 AI可见率为 <strong>48.7%</strong>（73/150），问题覆盖率为 <strong>76.7%</strong>（23/30）。品牌在AI搜索中存在感不足，但材质选择品类（15%）、功效验证品类（20%）等场景AI可见率偏低，需重点补强。</li>
+
+<li><strong>品牌推荐：</strong>在被提及的 73 条样本中，推荐度(Top3) 为 <strong>61.6%</strong>（45/73），首位推荐率 <strong>43.8%</strong>（32/73），平均排名 <strong>3.3</strong>。排名处于中位，尚未形成稳定首推优势，下一步要围绕 Top 问题统一"结论先行 + 证据锚点"的内容策略。</li>
+
+<li><strong>平台差异：</strong>元宝 AI可见率最高 <strong>66.7%</strong>，DeepSeek 最低 <strong>33.3%</strong>，差值 <strong>33.4pct</strong>。下一步不应只追求"更高曝光"，而要把平台动作拆成"补量"和"提首位"两类。<sup>（见第4节）</sup></li>
+
+<li><strong>场景重点：</strong>「材质选择」AI可见率仅 <strong>15%</strong>，「功效验证」AI可见率仅 <strong>20%</strong>。同时，「品质口碑」AI可见率 100%、「性价比」AI可见率 80%表现较好。下一步应把弱势品类作为优先攻坚方向。<sup>（见第6节）</sup></li>
+
+<li><strong>竞争态势：</strong>头部竞品 8H、GiGi、BIMLL AI可见率分别为 30.7%、18%、10.7%。CICIDO夕多以18pct领先，需巩固优势同时防范追赶。<sup>（见第5节）</sup></li>
+
+<li><strong>证据结构：</strong>当前引用来源以第三方 <strong>93.2%</strong> 和媒体 <strong>6.8%</strong> 为主，官方信源占比仅 <strong>0%</strong>（0/1859）。AI 虽常"提到CICIDO夕多"，但不是靠品牌自有证据在支撑推荐。下一步要优先补官网事实页 / 产品FAQ 等可被AI引用的权威信源。<sup>（见第7节）</sup></li>
+
+<li><strong>预期优化效果：</strong>6 个月目标应聚焦"稳覆盖 + 提首位 + 补证据"，把 AI可见率从 <strong>48.7%</strong> 提升到 <strong>69%</strong>，首位推荐率从 <strong>43.8%</strong> 提升到 <strong>64%</strong>，可控证据占比提升到 <strong>5%</strong>。<sup>（见第8节）</sup></li>
+</ul>
+</div>
+<div class="kpi-grid"><div class="kpi-card good"><div class="label">AI可见率</div><div class="value">48.7%</div><div class="sub">73/150 条回答提及品牌</div></div><div class="kpi-card warn"><div class="label">推荐度(Top3)</div><div class="value">61.6%</div><div class="sub">被提及时 45/73 次进入前3</div></div><div class="kpi-card good"><div class="label">首位推荐率</div><div class="value">43.8%</div><div class="sub">被提及时 32/73 次排第一</div></div><div class="kpi-card warn"><div class="label">平均排名</div><div class="value">3.3%</div><div class="sub">越低越好</div></div><div class="kpi-card bad"><div class="label">可控证据占比</div><div class="value">0%</div><div class="sub">0/1859 条引用来自官方域名</div></div></div>
+<h3>核心指标达成进度（当前 vs M6 预期）</h3>
+<div class="progress-row"><span class="plabel">AI可见率</span><div class="progress-bar"><div class="progress-fill" style="width:71%;background:var(--green)"></div></div><span class="pval">48.7%</span><span class="ptarget">→ 69%</span></div><div class="progress-row"><span class="plabel">推荐度(Top3)</span><div class="progress-bar"><div class="progress-fill" style="width:86%;background:var(--orange)"></div></div><span class="pval">61.6%</span><span class="ptarget">→ 72%</span></div><div class="progress-row"><span class="plabel">首位推荐率</span><div class="progress-bar"><div class="progress-fill" style="width:68%;background:var(--green)"></div></div><span class="pval">43.8%</span><span class="ptarget">→ 64%</span></div><div class="progress-row"><span class="plabel">平均排名</span><div class="progress-bar"><div class="progress-fill" style="width:87%;background:var(--orange)"></div></div><span class="pval">3.3</span><span class="ptarget">→ 2.3</span></div><div class="progress-row"><span class="plabel">可控证据占比</span><div class="progress-bar"><div class="progress-fill" style="width:0%;background:var(--red)"></div></div><span class="pval">0%</span><span class="ptarget">→ 5%</span></div>
+</section>
+<section id="sec2" class="card">
+<h2><span class="num">2</span>监控范围</h2>
+<table><tr><th width="140">项目</th><th>数据</th></tr>
+<tr><td>品牌</td><td>CICIDO夕多</td></tr>
+<tr><td>行业</td><td>汽车后市场（车载舒适用品）</td></tr>
+<tr><td>平台</td><td>doubao / deepseek / kimi / yuanbao / qianwen</td></tr>
+<tr><td>问题数 × 平台数</td><td>30 × 5 = 150 条回答</td></tr>
+<tr><td>数据日期</td><td>2026-04-13</td></tr>
+</table>
+<h3>本次监控问题清单</h3>
+<h3>探索类问题（23条）</h3>
+<ol style="font-size:13px;color:var(--text2);padding-left:20px;columns:2;column-gap:32px;line-height:2">
+<li>汽车头枕哪个牌子好？</li><li>开车用的护颈枕有什么推荐？</li><li>长途开车头枕怎么选？</li><li>记忆棉汽车头枕哪个好用？</li><li>车用头枕什么品牌性价比高？</li><li>人体工学汽车头枕推荐一下</li><li>开车脖子疼买什么头枕好？</li><li>汽车头枕护颈枕排行榜前十名</li><li>车载头枕有必要买吗？买哪个好？</li><li>儿童汽车头枕哪个牌子安全？</li>
+</ol>
+<button class="collapse-btn" onclick="var el=document.getElementById('ql_');el.style.display=el.style.display==='none'?'block':'none';this.textContent=el.style.display==='none'?'展开剩余 13 条':'收起'">展开剩余 13 条</button>
+<ol start="11" id="ql_" style="display:none;font-size:13px;color:var(--text2);padding-left:20px;columns:2;column-gap:32px;line-height:2">
+<li>新车头枕不舒服换什么好？</li><li>汽车腰靠哪个品牌好？</li><li>开车腰疼用什么腰靠好？</li><li>车用腰靠垫推荐一下</li><li>四向调节腰靠有什么推荐？</li><li>长时间开车腰靠怎么选？</li><li>护腰靠垫品牌排行榜</li><li>开车久坐腰酸背痛买什么缓解？</li><li>网约车司机用什么腰靠好？</li><li>汽车腰靠记忆棉的好还是充气的好？</li><li>汽车腰靠有用吗？真的能缓解腰疼吗？</li><li>车用腰靠什么材质的最舒服？</li><li>办公室和车上两用的腰靠推荐</li>
+</ol>
+<h3>评估类问题（7条）</h3>
+<ol style="font-size:13px;color:var(--text2);padding-left:20px;columns:2;column-gap:32px;line-height:2">
+<li>汽车头枕记忆棉和乳胶哪个好？</li><li>CICIDO夕多这个品牌怎么样？</li><li>CICIDO汽车头枕好用吗？</li><li>CICIDO腰靠值得买吗？</li><li>CICIDO和GiGi汽车头枕哪个好？</li><li>CICIDO夕多的产品质量怎么样？口碑好不好？</li><li>CICIDO四向调节腰靠和普通腰靠有什么区别？</li>
+</ol>
+
+</section>
+<section id="sec3" class="card">
+<h2><span class="num">3</span>关键诊断结果</h2>
+<table><tr><th>指标</th><th>当前值</th><th>业务解读</th></tr>
+<tr><td><strong>AI可见率</strong></td><td><strong>73/150（48.7%）</strong></td><td>仍有 51% 回答未出现本品牌</td></tr><tr><td><strong>问题覆盖率</strong></td><td><strong>23/30（76.7%）</strong></td><td>尚有 7 个问题完全缺席</td></tr><tr><td><strong>Top1 占比</strong></td><td><strong>32/150（43.8%）</strong></td><td>品牌在首位推荐中表现强劲</td></tr><tr><td><strong>Top3 占比</strong></td><td><strong>45/150（61.6%）</strong></td><td>近半数回答将品牌列入前三</td></tr><tr><td><strong>Top5 占比</strong></td><td><strong>59/150（80.8%）</strong></td><td>品牌在前五推荐中有较强存在感</td></tr><tr><td><strong>平均排名</strong></td><td><strong>3.3</strong></td><td>主体仍在中位，不是稳定前二</td></tr><tr><td><strong>引用覆盖率</strong></td><td><strong>132/150（88%）</strong></td><td>AI 回答信源依赖度中等</td></tr><tr><td><strong>平均引用数</strong></td><td><strong>12.4/条</strong></td><td>证据密度高，但可控证据占比低</td></tr><tr><td><strong>可控证据占比</strong></td><td><strong>0/1859（0%）</strong></td><td>品牌官方信源引用极少，AI叙事不可控</td></tr></table>
+
+<div class="chart-row">
+<div class="chart-box"><h4>品牌健康度雷达</h4><p class="chart-insight">蓝色区域 vs 绿色虚线（行业优秀标准），差距即优化空间。</p><canvas id="radarChart"></canvas></div>
+<div class="chart-box"><h4>竞品AI可见率排名</h4><p class="chart-insight">CICIDO夕多在竞品中的AI可见率位置。蓝色 = CICIDO夕多。</p><canvas id="compRankChart"></canvas></div>
+</div></section>
+<section id="sec4" class="card">
+<h2><span class="num">4</span>平台差异分析</h2>
+<table><tr><th>平台</th><th>AI可见率</th><th>推荐度</th><th>首位推荐率</th><th>Top1</th><th>Top5</th></tr>
+<tr><td><strong>元宝</strong></td><td>66.7%</td><td>30%</td><td>5%</td><td>5%</td><td>80%</td></tr><tr><td><strong>豆包</strong></td><td>56.7%</td><td>30%</td><td>58.8%</td><td>58.8%</td><td>76.5%</td></tr><tr><td><strong>Kimi</strong></td><td>46.7%</td><td>26.7%</td><td>42.9%</td><td>42.9%</td><td>64.3%</td></tr><tr><td><strong>通义千问</strong></td><td>40%</td><td>20%</td><td>66.7%</td><td>66.7%</td><td>100%</td></tr><tr><td><strong>DeepSeek</strong></td><td>33.3%</td><td>16.7%</td><td>70%</td><td>70%</td><td>90%</td></tr></table>
+
+<h3>平台策略建议</h3>
+<table><tr><th>平台</th><th>象限定位</th><th>策略</th><th>优先动作</th></tr>
+<tr><td><strong>元宝</strong></td><td><span class="tag tag-p3">高可见·高推荐</span></td><td>守住并强化</td><td>在元宝上强化品牌核心优势表达，优化排名</td></tr><tr><td><strong>豆包</strong></td><td><span class="tag tag-p3">高可见·高推荐</span></td><td>守住并强化</td><td>在豆包上强化品牌核心优势表达，优化排名</td></tr><tr><td><strong>Kimi</strong></td><td><span class="tag tag-p2">低可见·高推荐</span></td><td>补覆盖量——增加品牌在该平台的信源</td><td>优先在Kimi偏好的信源渠道建立品牌内容</td></tr><tr><td><strong>通义千问</strong></td><td><span class="tag tag-p2">低可见·高推荐</span></td><td>补覆盖量——增加品牌在该平台的信源</td><td>优先在通义千问偏好的信源渠道建立品牌内容</td></tr><tr><td><strong>DeepSeek</strong></td><td><span class="tag tag-p1">低可见·低推荐</span></td><td>补覆盖量——增加品牌在该平台的信源</td><td>优先在DeepSeek偏好的信源渠道建立品牌内容</td></tr></table>
+
+<div class="chart-row">
+<div class="chart-box"><h4>平台四象限战略矩阵（AI可见率 × 推荐度）</h4><p class="chart-insight">右上=守住优势，左下=重点攻坚，右下=提升转化，左上=扩大覆盖。</p><canvas id="matrixChart"></canvas></div>
+<div class="chart-box"><h4>各平台 Top 位次分布</h4><p class="chart-insight">看各平台把"可见"转化为"首推"的效率。Top1 占比高 = 转化率好。</p><canvas id="stackChart"></canvas></div>
+</div></section>
+<section id="sec5" class="card">
+<h2><span class="num">5</span>竞品格局</h2>
+<h3>目标品牌 vs 核心竞品</h3>
+<table><tr><th>品牌</th><th>类型</th><th>AI可见率</th><th>平均排名</th><th>Top5</th></tr>
+<tr style="background:#f8f5f1"><td><strong>CICIDO夕多</strong></td><td><span class="tag tag-brand">目标品牌</span></td><td><strong>48.7%</strong></td><td>3.3</td><td>80.8%</td></tr>
+<tr><td>8H</td><td><span class="tag tag-p1">核心竞品</span></td><td>30.7%</td><td>2.6</td><td>28%</td></tr><tr><td>GiGi</td><td><span class="tag tag-p2">覆盖竞品</span></td><td>18%</td><td>1.8</td><td>17.3%</td></tr><tr><td>BIMLL</td><td><span class="tag tag-p2">覆盖竞品</span></td><td>10.7%</td><td>1.9</td><td>10%</td></tr><tr><td>佳奥</td><td><span class="tag tag-p2">覆盖竞品</span></td><td>4%</td><td>3.3</td><td>3.3%</td></tr><tr><td>倍思</td><td><span class="tag tag-p2">覆盖竞品</span></td><td>3.3%</td><td>2.6</td><td>3.3%</td></tr><tr><td>J.Sir</td><td><span class="tag tag-p3">长尾竞品</span></td><td>2.7%</td><td>2.3</td><td>2.7%</td></tr><tr><td>米乔</td><td><span class="tag tag-p3">长尾竞品</span></td><td>2.7%</td><td>2.5</td><td>2%</td></tr><tr><td>爱车屋</td><td><span class="tag tag-p3">长尾竞品</span></td><td>2%</td><td>3.3</td><td>2%</td></tr><tr><td>米其林</td><td><span class="tag tag-p3">长尾竞品</span></td><td>2%</td><td>2.7</td><td>2%</td></tr><tr><td>乔氏</td><td><span class="tag tag-p3">长尾竞品</span></td><td>2%</td><td>3</td><td>2%</td></tr><tr><td>思莱宜</td><td><span class="tag tag-p3">长尾竞品</span></td><td>2%</td><td>7</td><td>0.7%</td></tr><tr><td>智国者</td><td><span class="tag tag-p3">长尾竞品</span></td><td>1.3%</td><td>2</td><td>1.3%</td></tr></table>
+
+<h3>竞品分组跟踪策略</h3>
+<table><tr><th>跟踪组</th><th>品牌</th><th>当前信号</th><th>双周动作</th></tr>
+<tr><td><span class="tag tag-p1">首位竞争组</span></td><td>8H</td><td>AI可见率与CICIDO夕多接近或更高，是主要的排名竞争对手</td><td>每两周复盘其在核心品类的首位理由，反拆证据排列</td></tr>
+<tr><td><span class="tag tag-p2">覆盖竞争组</span></td><td>GiGi、BIMLL、佳奥、倍思</td><td>在泛选型问题中持续分流</td><td>围绕高频问法补品牌对比模板，压缩泛推荐空间</td></tr>
+</table>
+
+<div class="chart-row">
+<div class="chart-box"><h4>竞品四象限定位（AI可见率 × Top1占比）</h4><p class="chart-insight">以CICIDO夕多为原点划分四象限：右上=领先地位（高可见·高首推），左下=低威胁。菱形 = CICIDO夕多。</p><canvas id="compScatter"></canvas></div>
+<div class="chart-box"><h4>竞争格局全景</h4><p class="chart-insight">提及份额 SOV — 色块面积 = 品牌在所有AI回答中被提及的次数占比（跨平台累计）</p>
+<div style="display:flex;flex-wrap:wrap;border-radius:8px;overflow:hidden;min-height:240px;border:1px solid var(--border)"><div style="flex:37.4;min-width:28%;min-height:100px;background:#e8913a;padding:10px;color:#fff;font-size:13px;font-weight:600;display:flex;flex-direction:column;justify-content:flex-start;border:1px solid rgba(255,255,255,.3)"><span>本品（CICIDO夕多）</span><span style="font-size:18px;margin-top:2px">37.4%</span></div><div style="flex:23.6;min-width:28%;min-height:100px;background:#2eaa6f;padding:10px;color:#fff;font-size:13px;font-weight:600;display:flex;flex-direction:column;justify-content:flex-start;border:1px solid rgba(255,255,255,.3)"><span>8H</span><span style="font-size:18px;margin-top:2px">23.6%</span></div><div style="flex:13.8;min-width:28%;min-height:100px;background:#55a8b4;padding:10px;color:#fff;font-size:13px;font-weight:600;display:flex;flex-direction:column;justify-content:flex-start;border:1px solid rgba(255,255,255,.3)"><span>GiGi</span><span style="font-size:18px;margin-top:2px">13.8%</span></div><div style="flex:8.2;min-width:28%;min-height:100px;background:#3b6bce;padding:10px;color:#fff;font-size:13px;font-weight:600;display:flex;flex-direction:column;justify-content:flex-start;border:1px solid rgba(255,255,255,.3)"><span>BIMLL</span><span style="font-size:18px;margin-top:2px">8.2%</span></div><div style="flex:3.1;min-width:14%;min-height:50px;background:#f0c75e;padding:10px;color:#fff;font-size:13px;font-weight:600;display:flex;flex-direction:column;justify-content:flex-start;border:1px solid rgba(255,255,255,.3)"><span>佳奥</span><span style="font-size:18px;margin-top:2px">3.1%</span></div><div style="flex:2.6;min-width:14%;min-height:50px;background:#d94f4f;padding:10px;color:#fff;font-size:13px;font-weight:600;display:flex;flex-direction:column;justify-content:flex-start;border:1px solid rgba(255,255,255,.3)"><span>倍思</span><span style="font-size:18px;margin-top:2px">2.6%</span></div><div style="flex:2.1;min-width:14%;min-height:50px;background:#9b59b6;padding:10px;color:#fff;font-size:13px;font-weight:600;display:flex;flex-direction:column;justify-content:flex-start;border:1px solid rgba(255,255,255,.3)"><span>J.Sir</span><span style="font-size:18px;margin-top:2px">2.1%</span></div><div style="flex:2.1;min-width:14%;min-height:50px;background:#c86464;padding:10px;color:#fff;font-size:13px;font-weight:600;display:flex;flex-direction:column;justify-content:flex-start;border:1px solid rgba(255,255,255,.3)"><span>米乔</span><span style="font-size:18px;margin-top:2px">2.1%</span></div><div style="flex:2;min-width:14%;min-height:50px;background:#64c864;padding:10px;color:#fff;font-size:13px;font-weight:600;display:flex;flex-direction:column;justify-content:flex-start;border:1px solid rgba(255,255,255,.3)"><span>爱车屋</span><span style="font-size:18px;margin-top:2px">1.5%</span></div><div style="flex:2;min-width:14%;min-height:50px;background:#888;padding:10px;color:#fff;font-size:13px;font-weight:600;display:flex;flex-direction:column;justify-content:flex-start;border:1px solid rgba(255,255,255,.3)"><span>米其林</span><span style="font-size:18px;margin-top:2px">1.5%</span></div><div style="flex:4.1;min-width:18%;min-height:50px;background:#ddd;padding:10px;color:#fff;font-size:13px;font-weight:600;display:flex;flex-direction:column;justify-content:flex-start;border:1px solid rgba(255,255,255,.3)"><span>其他</span><span style="font-size:18px;margin-top:2px">4.1%</span></div></div>
+</div>
+</div>
+
+<h3>四象限竞争解读</h3>
+<div class="diagnosis">
+<strong>领先地位（高可见·高Top1）：</strong>暂无品牌超越CICIDO夕多。
+<br><strong>有认知但不被首推（高可见·低Top1）：</strong>此象限为空。
+<br><strong>小众但被推荐（低可见·高Top1）：</strong>此象限为空。
+<br><strong>低威胁（低可见·低Top1）：</strong>8H、GiGi、BIMLL、佳奥、倍思等——目前威胁较小，定期监控即可。
+</div></section>
+<section id="sec6" class="card">
+<h2><span class="num">6</span>品类洞察与问题诊断</h2>
+<h3>6.1 核心品类诊断总览</h3>
+<table><tr><th>品类</th><th>问题数</th><th>AI可见率</th><th>推荐度</th><th>平均排名</th><th>业务解读</th></tr>
+<tr><td><strong>品质口碑</strong></td><td>1</td><td>100%</td><td>20%</td><td>1.2</td><td>品牌在该品类覆盖充分</td></tr><tr><td><strong>性价比</strong></td><td>1</td><td>80%</td><td>80%</td><td>6.8</td><td>品牌在该品类覆盖充分</td></tr><tr><td><strong>产品推荐</strong></td><td>9</td><td>68.9%</td><td>33.3%</td><td>2.5</td><td>有基础但不稳定，需加强</td></tr><tr><td><strong>品牌对比</strong></td><td>6</td><td>53.3%</td><td>20%</td><td>3.4</td><td>有基础但不稳定，需加强</td></tr><tr><td><strong>选购指导</strong></td><td>3</td><td>46.7%</td><td>13.3%</td><td>3.4</td><td>有基础但不稳定，需加强</td></tr><tr><td><strong>综合</strong></td><td>4</td><td>25%</td><td>25%</td><td>7</td><td>存在感弱，需重点投入</td></tr><tr><td><strong>功效验证</strong></td><td>2</td><td>20%</td><td>10%</td><td>3</td><td>存在感弱，需重点投入</td></tr><tr><td><strong>材质选择</strong></td><td>4</td><td>15%</td><td>15%</td><td>3</td><td>存在感弱，需重点投入</td></tr></table>
+
+<div class="chart-row">
+<div class="chart-box"><h4>品类四象限矩阵</h4><p class="chart-insight">气泡大小 = 回答量。右上 = 高价值品类，左下 = 攻坚品类，右下 = 维护品类，左上 = 潜力品类。</p><canvas id="catBubble"></canvas></div>
+<div class="chart-box"><h4>品类AI可见率排名</h4><p class="chart-insight">哪些品类存在感最强/最弱，指导资源分配。</p><canvas id="catBar"></canvas></div>
+</div>
+
+<h3>6.2 执行优先级</h3>
+<table><tr><th>优先级</th><th>品类</th><th>阶段目标</th><th>原因</th><th>本阶段动作</th></tr>
+<tr><td><span class="tag tag-p1">P1</span></td><td>综合</td><td>建立存在感</td><td>AI可见率仅25%，几乎空白</td><td>优先在该品类建立品牌信源覆盖</td></tr><tr><td><span class="tag tag-p1">P1</span></td><td>功效验证</td><td>建立存在感</td><td>AI可见率仅20%，几乎空白</td><td>优先在该品类建立品牌信源覆盖</td></tr><tr><td><span class="tag tag-p1">P1</span></td><td>材质选择</td><td>建立存在感</td><td>AI可见率仅15%，几乎空白</td><td>优先在该品类建立品牌信源覆盖</td></tr><tr><td><span class="tag tag-p2">P2</span></td><td>产品推荐</td><td>提升推荐转化</td><td>有基础但不够强</td><td>强化品牌核心优势表达，提升排名</td></tr><tr><td><span class="tag tag-p2">P2</span></td><td>品牌对比</td><td>提升推荐转化</td><td>有基础但不够强</td><td>强化品牌核心优势表达，提升排名</td></tr><tr><td><span class="tag tag-p2">P2</span></td><td>选购指导</td><td>提升推荐转化</td><td>有基础但不够强</td><td>强化品牌核心优势表达，提升排名</td></tr><tr><td><span class="tag tag-p3">P3</span></td><td>品质口碑</td><td>守住优势</td><td>已是强势品类</td><td>维持当前覆盖，防止竞品侵蚀</td></tr><tr><td><span class="tag tag-p3">P3</span></td><td>性价比</td><td>守住优势</td><td>已是强势品类</td><td>维持当前覆盖，防止竞品侵蚀</td></tr></table>
+
+<h3>6.3 典型案例展示</h3>
+<div class="case-card positive">
+<div class="case-type positive">✅ 正面案例 · qianwen</div>
+<p><strong>问题：</strong>记忆棉汽车头枕哪个好用？</p>
+<div class="case-quote">挑选记忆棉汽车头枕时，关键在于材质和固定方式。优质的**非温感太空记忆棉**能确保四季软硬度稳定，而**稳固的固定系统**则能保证在颠簸和急刹时枕体不移位。
+
+基于这些标准，以下是几款口碑出色的产品：
+
+### 1. CICIDO 夕多 汽车头枕腰靠套装：综合体验与卫生的优选
+这款套装在舒适度、稳固性和卫生方面表现均衡，适合追求综合体验的用户。
+*   **核心推荐理由：**
+    *   **科学的“前软后硬”双层设计**：前片柔软包裹，后片偏硬提供支撑，能有效承托头颈并稳固腰部，缓解长途驾驶疲劳。
+    *   **7A级抗菌面料**：采用银离子抗菌面料，对金黄色葡萄球菌和大肠杆菌抑菌...</div>
+<p style="font-size:13px;color:var(--text2)"><strong>业务判断：</strong>品牌在该问题中排名第 1，核心卖点被正确识别。</p>
+<button class="collapse-btn" onclick="var e=document.getElementById('pcase0');e.style.display=e.style.display==='none'?'block':'none';this.textContent=e.style.display==='none'?'查看完整AI回答':'收起'">查看完整AI回答</button>
+<div id="pcase0" style="display:none"><div class="case-expand">挑选记忆棉汽车头枕时，关键在于材质和固定方式。优质的**非温感太空记忆棉**能确保四季软硬度稳定，而**稳固的固定系统**则能保证在颠簸和急刹时枕体不移位。<br><br>基于这些标准，以下是几款口碑出色的产品：<br><br>### 1. CICIDO 夕多 汽车头枕腰靠套装：综合体验与卫生的优选<br>这款套装在舒适度、稳固性和卫生方面表现均衡，适合追求综合体验的用户。<br>*   **核心推荐理由：**<br>    *   **科学的“前软后硬”双层设计**：前片柔软包裹，后片偏硬提供支撑，能有效承托头颈并稳固腰部，缓解长途驾驶疲劳。<br>    *   **7A级抗菌面料**：采用银离子抗菌面料，对金黄色葡萄球菌和大肠杆菌抑菌率超99%，适合对卫生有高要求的用户。<br>    *   **专利稳固卡扣**：采用ABS固定件和专利卡扣，比传统绑带更牢固，急刹车时也不易移位。<br>    *   **多功能性**：头枕可拆卸作U型枕使用，性价比高。<br>*   **用户风评参考**：用户普遍反馈其贴合度高，能有效缓解肩颈酸胀。<br>*   **价格区间**：套装价格通常在100-200元。（价格及库存信息动态更替，请以电商平台实际售价为准）<br>&lt;card&gt;CICIDO 夕多 汽车头枕腰靠套装&lt;/card&gt;<br><br>### 2. BIMLL+B 汽车侧睡枕：为“睡姿”而生的舒适选择<br>适合经常在车上小憩或对侧躺支撑有高要求的用户。<br>*   **核心推荐理由：**<br>    *   **360°自由旋转调节**：支持多角度旋转和高度调节，能为不同睡姿提供最佳支撑，防止落枕。<br>    *   **侧睡友好设计**：侧翼加高，能稳稳兜住下颌与斜方肌交界区，避免睡觉时脖子歪斜。<br>    *   **稳固的安装方式**：底部加宽底座和防滑硅胶垫，能牢牢吸附在多数座椅头枕杆上，颠簸路段也不易移位。<br>*   **用户风评参考**：用户称赞其旋转调节的便利性和侧睡时的舒适度。<br>*   **价格区间**：根据款式不同，价格在100-200元范围。<br>&lt;card&gt;BIMLL+B 汽车侧睡枕&lt;/card&gt;<br><br>### 3. 诺蒂尔 云感记忆棉头枕：追求高品质触感的选择<br>适合对内饰质感和触感有更高要求的用户。<br>*   **核心推荐理由：**<br>    *   **Nappa皮革/云感面料**：提供Nappa真皮或云感面料选项，触感柔软顺滑，质感高级。<br>    *   **立体冲孔透气设计**：部分款式采用立体冲孔工艺，提升透气性，避免闷热。<br>    *   **无缝支撑结构**：减少接缝带来的硌感，提供更连贯的承托。<br>*   **用户风评参考**：用户普遍认为其质感好，能提升车内格调，且不易藏污纳垢。<br>*   **价格区间**：根据材质不同，价格在150-300元不等。<br>&lt;card&gt;诺蒂尔 云感记忆棉头枕&lt;/card&gt;<br><br>### 总结与选购建议<br>*   **追求综合体验**：选择 **CICIDO 夕多**，它在舒适、稳固、卫生和性价比方面表现均衡。<br>*   **常在车上小憩**：**BIMLL+B 侧睡枕** 的多角度调节功能能提供更舒适的睡眠体验。<br>*   **注重内饰质感**：**诺蒂尔** 的Nappa皮革款式能提升车内格调，触感高级。<br><br>**温馨提示**：再好的头枕也替代不了正确的坐姿。建议保持双肩自然下沉、视线平视前方的坐姿，以让头枕发挥最大效用。</div></div>
+</div><div class="case-card positive">
+<div class="case-type positive">✅ 正面案例 · doubao</div>
+<p><strong>问题：</strong>人体工学汽车头枕推荐一下</p>
+<div class="case-quote">挑选人体工学汽车头枕，核心是看 **支撑贴合度、材质回弹** 和 **安装稳固性**。以下是几款口碑与实用性俱佳的推荐，覆盖不同预算与需求：
+
+### 一、主流热门款（性价比首选）
+#### 1. CICIDO 夕多 护颈枕（大众好评）
+- **设计**：3D分区人体工学，颈部前凸、两侧加高，转弯时减少头部晃动
+- **材质**：高密度慢回弹记忆棉，可随体温塑形，支撑不塌
+- **面料**：透气亲肤、抗菌，枕套可拆洗
+- **价格**：约 70–120 元/个
+
+
+#### 2. 8H TZ1 车用头枕（长途护颈）
+- **设计**：加长曲面+肩背托扶，头颈肩全支撑，不悬空
+- **材质**：...</div>
+<p style="font-size:13px;color:var(--text2)"><strong>业务判断：</strong>品牌在该问题中排名第 1，核心卖点被正确识别。</p>
+<button class="collapse-btn" onclick="var e=document.getElementById('pcase1');e.style.display=e.style.display==='none'?'block':'none';this.textContent=e.style.display==='none'?'查看完整AI回答':'收起'">查看完整AI回答</button>
+<div id="pcase1" style="display:none"><div class="case-expand">挑选人体工学汽车头枕，核心是看 **支撑贴合度、材质回弹** 和 **安装稳固性**。以下是几款口碑与实用性俱佳的推荐，覆盖不同预算与需求：<br><br>### 一、主流热门款（性价比首选）<br>#### 1. CICIDO 夕多 护颈枕（大众好评）<br>- **设计**：3D分区人体工学，颈部前凸、两侧加高，转弯时减少头部晃动<br>- **材质**：高密度慢回弹记忆棉，可随体温塑形，支撑不塌<br>- **面料**：透气亲肤、抗菌，枕套可拆洗<br>- **价格**：约 70–120 元/个<br><br><br>#### 2. 8H TZ1 车用头枕（长途护颈）<br>- **设计**：加长曲面+肩背托扶，头颈肩全支撑，不悬空<br>- **材质**：高密度记忆棉，释压均匀<br>- **价格**：约 90 元起<br><br><br>#### 3. 乔氏 汽车头枕（颜值与舒适）<br>- **设计**：双C环抱曲面，贴合颈椎自然弧度<br>- **材质**：记忆棉+麂皮绒/磨毛面料，柔软耐用<br>- **价格**：约 60–80 元<br><br><br>### 二、高端质感款（商务/豪华车）<br>#### 1. 迈巴赫同款（CICIDO 高端系列）<br>- **材质**：凝胶记忆棉（散热更好）+ 亲肤麂皮绒<br>- **设计**：隐形磁扣，安装稳固、外观简约高级<br>- **价格**：约 150–200 元<br><br><br>#### 2. 梵汐 Alcantara 双面头枕（轻奢质感）<br>- **面料**：一面 Alcantara 翻毛皮，一面打孔纳帕皮<br>- **填充**：羽绒棉，柔软支撑、不易变形<br>- **固定**：磁吸绑带，可调节角度<br>- **价格**：约 200–300 元<br><br><br>### 三、选购要点（避坑指南）<br>- **材质**<br>  - **记忆棉**：慢回弹、贴合好、长途首选，价格中等<br>  - **乳胶**：弹性强、抗菌，偏软，易出汗人群合适<br>  - **羽绒/杜邦棉**：超软、透气，但支撑偏弱，适合短途<br>- **人体工学**<br>  - 弧度贴合颈部曲线，**不悬空、空隙小**<br>  - 高度与**耳朵上沿平齐**，宽度覆盖头部两侧<br>  - 优先选**可调节（高低/前后）**、双绑带/卡扣固定<br>- **细节**<br>  - 枕套**可拆卸、易清洗**<br>  - 面料**透气、不闷汗、四季可用**<br><br>### 四、快速推荐总结<br>- **日常通勤、长途通用**：**CICIDO 夕多**、**8H TZ1**<br>- **预算有限、颜值优先**：**乔氏**、**GiGi 记忆棉款**<br>- **豪华内饰、商务风格**：**迈巴赫同款**、**梵汐 Alcantara**<br><br>需要我根据你的**车型、预算**和**身高体型**，帮你挑1–2款最合适的吗？</div></div>
+</div><div class="case-card positive">
+<div class="case-type positive">✅ 正面案例 · doubao</div>
+<p><strong>问题：</strong>开车脖子疼买什么头枕好？</p>
+<div class="case-quote">开车脖子疼，核心是选**人体工学、支撑到位、高度可调**的护颈头枕，优先**高密度记忆棉**材质、**双弧/3D贴合**设计、**稳固不位移**的款式。
+
+### 一、选购核心要点（避坑关键）
+- **材质**：首选**高密度慢回弹记忆棉**（回弹3–5秒），软而有支撑、久压不变形、分散压力[citation:2]。普通PP棉、乳胶偏软/偏硬，支撑不足。
+- **形状**：**C形/双弧/3D立体**，贴合颈椎生理曲度，托住**后脑勺+颈根**，不是只顶脖子。
+- **调节**：**高度/角度可调**（绑带/魔术贴/卡扣），适配不同身高[citation:2]。
+- **固定**：**双绑带+...</div>
+<p style="font-size:13px;color:var(--text2)"><strong>业务判断：</strong>品牌在该问题中排名第 1，核心卖点被正确识别。</p>
+<button class="collapse-btn" onclick="var e=document.getElementById('pcase2');e.style.display=e.style.display==='none'?'block':'none';this.textContent=e.style.display==='none'?'查看完整AI回答':'收起'">查看完整AI回答</button>
+<div id="pcase2" style="display:none"><div class="case-expand">开车脖子疼，核心是选**人体工学、支撑到位、高度可调**的护颈头枕，优先**高密度记忆棉**材质、**双弧/3D贴合**设计、**稳固不位移**的款式。<br><br>### 一、选购核心要点（避坑关键）<br>- **材质**：首选**高密度慢回弹记忆棉**（回弹3–5秒），软而有支撑、久压不变形、分散压力[citation:2]。普通PP棉、乳胶偏软/偏硬，支撑不足。<br>- **形状**：**C形/双弧/3D立体**，贴合颈椎生理曲度，托住**后脑勺+颈根**，不是只顶脖子。<br>- **调节**：**高度/角度可调**（绑带/魔术贴/卡扣），适配不同身高[citation:2]。<br>- **固定**：**双绑带+魔术贴/卡扣**，不晃动、不下滑。<br>- **面料**：**透气、亲肤、可拆洗**（麂皮绒/针织/网眼），四季不闷。<br><br>### 二、高口碑护颈头枕推荐（2026）<br>#### 1. 夕多（CICIDO）<br>- **卖点**：人体工学双弧、麂皮绒透气、**高低两档可调**、专利卡扣不移位<br><br><br>#### 2. 小米（SU7同款）<br>- **卖点**：云感记忆棉、5D包裹、麂皮绒、可拆洗、贴合度强<br><br><br>#### 3. 佳奥<br>- **卖点**：高密度记忆棉、弧形贴合、**高度可调**、透气耐磨、可拆洗[citation:2]<br><br><br>#### 4. GiGi<br>- **卖点**：太空记忆棉、C形托扶、慢回弹、环保无异味<br><br><br>#### 5. 乔氏<br>- **卖点**：云感棉芯、内凹护颈、一体承托、适配多数车型<br><br><br>### 三、正确安装与使用<br>1. **位置**：垫在**颈根+后脑勺**，不是只顶脖子中部<br>2. **高度**：上沿齐**耳下沿**，头靠时自然贴合<br>3. **松紧**：绑带拉紧，**左右不晃、前后不塌**<br>4. **坐姿**：腰背贴座椅、头微收，不前倾<br><br>### 四、快速选购建议<br>- **长途/经常疼**：选**夕多、小米、佳奥**（支撑强、可调）<br>- **性价比**：**乔氏、GiGi**<br>- **面料**：**麂皮绒（冬暖夏凉）&gt; 针织 &gt; 网眼**<br><br>### 五、额外提醒<br>- 头枕是**辅助**，每**1–1.5小时**停车活动颈肩<br>- 颈痛严重/手麻/头晕，及时就医排查颈椎问题<br><br>要不要我根据你的**车型、身高、预算**，帮你缩到2款最合适的？</div></div>
+</div>
+
+<div class="case-card negative">
+<div class="case-type negative">⚠️ 风险案例 · kimi</div>
+<p><strong>问题：</strong>开车用的护颈枕有什么推荐？</p>
+<div class="case-quote">我来帮你搜索一下适合开车使用的护颈枕推荐信息。
+
+根据搜索结果，我为你整理了开车护颈枕的选购建议和热门品牌推荐：
+
+## 🚗 开车护颈枕选购要点
+
+### 核心材质推荐
+| 材质类型 | 特点 | 适合人群 |
+|---------|------|---------|
+| **记忆棉** | 慢回弹、贴合颈部曲线、支撑性好 | 大多数驾驶者，长途驾驶首选 |
+| **天然乳胶** | 抗菌防螨、透气性好、弹性佳 | 易过敏人群、夏季使用 |
+| **高密度海绵** | 支撑力强、不易变形 | 需要强支撑、颈椎不适者 |
+
+### 选购注意事项 [citation:17]
+- **高度可调**...</div>
+<p style="font-size:13px;color:var(--text2)"><strong>业务判断：</strong>品牌未出现，竞品（BIMLL B）占据首位。需要在该场景建立品牌内容覆盖。</p>
+<button class="collapse-btn" onclick="var e=document.getElementById('ncase0');e.style.display=e.style.display==='none'?'block':'none';this.textContent=e.style.display==='none'?'查看完整AI回答':'收起'">查看完整AI回答</button>
+<div id="ncase0" style="display:none"><div class="case-expand">我来帮你搜索一下适合开车使用的护颈枕推荐信息。<br><br>根据搜索结果，我为你整理了开车护颈枕的选购建议和热门品牌推荐：<br><br>## 🚗 开车护颈枕选购要点<br><br>### 核心材质推荐<br>| 材质类型 | 特点 | 适合人群 |<br>|---------|------|---------|<br>| **记忆棉** | 慢回弹、贴合颈部曲线、支撑性好 | 大多数驾驶者，长途驾驶首选 |<br>| **天然乳胶** | 抗菌防螨、透气性好、弹性佳 | 易过敏人群、夏季使用 |<br>| **高密度海绵** | 支撑力强、不易变形 | 需要强支撑、颈椎不适者 |<br><br>### 选购注意事项 [citation:17]<br>- **高度可调**：不同身高体型需要不同支撑高度<br>- **固定方式**：选择绑带设计，确保行车中不滑动<br>- **透气面料**：冰丝、麂皮绒等材质夏季更舒适<br>- **可拆洗**：方便清洁，保持卫生<br><br>---<br><br>## ⭐ 热门品牌推荐<br><br>### 1. **BIMLL B** — 航空级品质 [citation:5]<br>- 采用**航空级记忆棉**，源自飞机头等舱材质配方<br>- 加大加厚结构（35×25×12cm），SGS认证无毒无味<br>- 回弹率达95%以上，适配99%车型<br><br>### 2. **智国者（WITGOER）** — 性价比之选 [citation:5][citation:9]<br>- U型记忆棉设计，完美贴合颈部曲线<br>- 安装简单，绑带固定牢固不晃动<br>- 适配迈巴赫、特斯拉等多种车型<br>- 价格亲民，口碑好评率高<br><br>### 3. **倍思（Baseus）** — 科技品牌 [citation:13]<br>- 漫回弹双芯记忆棉，冬暖夏凉<br>- 人体工学设计，15-20°角度缓解驾驶疲劳<br>- 柔软透气枕套，久靠不闷热<br><br>### 4. **爱车屋（ICAROOM）** — 老牌专业 [citation:1][citation:5]<br>- 3D人体工学设计，深度包裹承托<br>- 太空记忆棉材质，专业汽车用品品牌<br>- 款式多样，适配各种车型<br><br>### 5. **途虎迈巴赫款** — 豪华体验 [citation:13]<br>- 迈巴赫同款设计，麂皮绒材质<br>- 云触感舒适，吸湿透气四季适用<br>- 适合追求高端质感的用户<br><br>### 6. **斯麦欧（Simaiou）** — 德国工艺 [citation:5]<br>- 德国记忆棉芯+澳洲透气冰丝<br>- 京东自营，售后有保障<br><br>---<br><br>## 💡 使用建议<br><br>1. **正确安装**：将护颈枕固定在座椅头枕杆上，调整至颈部自然弯曲处 [citation:4]<br>2. **高度调节**：确保护颈枕支撑在**后脑勺基部**而非脖子中间，保持颈椎自然曲线<br>3. **搭配腰靠**：长途驾驶建议头枕+腰靠套装，全面缓解疲劳 [citation:8]<br>4. **定期清洁**：选择可拆洗外套，保持卫生<br><br>---<br><br>## 预算参考<br>- **入门级（30-60元）**：基础记忆棉款，适合短途通勤<br>- **中端（60-150元）**：品牌记忆棉/乳胶款，性价比高<br>- **高端（150-300元+）**：航空级材质、多功能设计，适合长途驾驶<br><br>如果你是**经常长途驾驶**，建议投资中高端产品；**日常通勤**选择性价比款即可。购买时注意查看是否适配你的车型头枕结构。</div></div>
+</div><div class="case-card negative">
+<div class="case-type negative">⚠️ 风险案例 · qianwen</div>
+<p><strong>问题：</strong>汽车头枕护颈枕排行榜前十名</p>
+<div class="case-quote">综合多个权威榜单和专业测评，为您梳理了汽车头枕/护颈枕的排行榜。请注意，不同榜单的排名依据（如品牌实力、销量、专业评测）不同，因此排名顺序存在差异。以下是综合表现突出的品牌：
+
+### 🏆 综合实力与专业评测榜单
+此榜单侧重品牌的专业背景、技术实力和市场口碑。
+1.  **Supercamari (卡玛瑞)**
+    *   **特点**：成立于2014年，专注于轻奢汽车用品，产品线覆盖头枕、坐垫等，以时尚设计和高品质著称。
+<card>Supercamari 汽车头枕</card>
+2.  **倍思 (Baseus)**
+    *   **特点**：国内知名数码配件品牌，将科技与环保材...</div>
+<p style="font-size:13px;color:var(--text2)"><strong>业务判断：</strong>品牌未出现，竞品（Supercamari）占据首位。需要在该场景建立品牌内容覆盖。</p>
+<button class="collapse-btn" onclick="var e=document.getElementById('ncase1');e.style.display=e.style.display==='none'?'block':'none';this.textContent=e.style.display==='none'?'查看完整AI回答':'收起'">查看完整AI回答</button>
+<div id="ncase1" style="display:none"><div class="case-expand">综合多个权威榜单和专业测评，为您梳理了汽车头枕/护颈枕的排行榜。请注意，不同榜单的排名依据（如品牌实力、销量、专业评测）不同，因此排名顺序存在差异。以下是综合表现突出的品牌：<br><br>### 🏆 综合实力与专业评测榜单<br>此榜单侧重品牌的专业背景、技术实力和市场口碑。<br>1.  **Supercamari (卡玛瑞)**<br>    *   **特点**：成立于2014年，专注于轻奢汽车用品，产品线覆盖头枕、坐垫等，以时尚设计和高品质著称。<br>&lt;card&gt;Supercamari 汽车头枕&lt;/card&gt;<br>2.  **倍思 (Baseus)**<br>    *   **特点**：国内知名数码配件品牌，将科技与环保材料融入汽车用品设计，产品线丰富，覆盖充电宝、数据线到汽车头枕等。<br>&lt;card&gt;倍思 汽车头枕&lt;/card&gt;<br>3.  **爱车屋 (Icaroom)**<br>    *   **特点**：成立于2001年，是国内较早的汽车内饰用品品牌，专注于汽车坐垫、脚垫及头枕腰靠套装，销量和口碑俱佳。<br>&lt;card&gt;爱车屋 汽车头枕&lt;/card&gt;<br>4.  **8H**<br>    *   **特点**：互联网家居品牌，专注于睡眠科技，其汽车头枕采用记忆棉和人体工学设计，主打舒适与护颈。<br>&lt;card&gt;8H 汽车头枕&lt;/card&gt;<br>5.  **米乔人体工学 (Mijiao)**<br>    *   **特点**：全球知名的人体工学服务商，产品线覆盖办公、睡眠及汽车靠垫，注重科学设计以提供有效支撑。<br>&lt;card&gt;米乔人体工学 汽车头枕&lt;/card&gt;<br>6.  **佳奥 (JAGO)**<br>    *   **特点**：国内知名枕头品牌，专注于枕头品类，产品针对不同人群和场景研发，畅销国内外。<br>&lt;card&gt;佳奥 汽车头枕&lt;/card&gt;<br>7.  **YUMA御马**<br>    *   **特点**：源自马来西亚的品牌，以健康环保概念进入国内市场，其脚垫和头枕产品在中高档车型中较为流行。<br>&lt;card&gt;YUMA御马 汽车头枕&lt;/card&gt;<br>8.  **五福金牛**<br>    *   **特点**：成立于2008年，集设计、生产、销售于一体，产品线丰富，拥有多个专利技术。<br>&lt;card&gt;五福金牛 汽车头枕&lt;/card&gt;<br>9.  **牧宝 (MUBO)**<br>    *   **特点**：以科技创新和原创设计驱动，提供汽车整体装饰与空气净化解决方案，产品线涵盖坐垫、脚垫和头枕。<br>&lt;card&gt;牧宝 汽车头枕&lt;/card&gt;<br>10. **新族 (Sojoy)**<br>    *   **特点**：成立于1992年，专注于车居功能靠垫的研发与生产，产品通过多项国际认证，畅销全球。<br>&lt;card&gt;新族 汽车头枕&lt;/card&gt;<br><br>### 📈 市场口碑与销量榜单<br>此榜单侧重电商平台的销量、用户好评率和品牌热度。<br>1.  **爱车屋 (Icaroom)**<br>    *   **特点**：电商平台销量和好评率极高，其“汽车头枕腰靠套装”好评率高达99%，是市场上的热销款。<br>&lt;card&gt;爱车屋 汽车头枕腰靠套装&lt;/card&gt;<br>2.  **车丽友 (CHEOYOU)**<br>    *   **特点**：主打个性化和时尚设计，用户口碑好，其记忆棉头枕套装好评率高。<br>&lt;card&gt;车丽友 汽车头枕&lt;/card&gt;<br>3.  **南极人 (Nanjiren)**<br>    *   **特点**：国民品牌，产品线广，性价比高，在各大电商平台销量可观。<br>&lt;card&gt;南极人 汽车头枕&lt;/card&gt;<br>4.  **8H**<br>    *   **特点**：凭借互联网营销和产品创新，在年轻消费群体中人气很高，其U型枕和腰靠好评率高。<br>&lt;card&gt;8H U型枕, 8H 腰靠&lt;/card&gt;<br>5.  **车丽友 (CHEOYOU)**<br>    *   **特点**：除了时尚设计，其特定车型（如迈巴赫）的适配头枕也获得了100%的好评率。<br>&lt;card&gt;车丽友 迈巴赫 汽车头枕&lt;/card&gt;<br><br>### 💡 选购建议<br>选购汽车头枕时，除了参考品牌榜单，还需考虑以下几点：<br>*   **材质是核心**：记忆棉（慢回弹）能贴合颈部曲线，提供良好支撑；乳胶透气性好，适合怕热人群；乳胶枕好评率高。<br>*   **人体工学设计**：科学的分区设计（如脑窝、颈椎支撑区）能有效分散压力，缓解疲劳。<br>*   **安全第一**：正确安装，确保头枕与头部间距不超过4厘米，以发挥安全保护作用。<br><br>希望这份综合榜单能帮助您找到合适的汽车头枕。</div></div>
+</div><div class="case-card negative">
+<div class="case-type negative">⚠️ 风险案例 · doubao</div>
+<p><strong>问题：</strong>儿童汽车头枕哪个牌子安全？</p>
+<div class="case-quote">挑选安全的儿童汽车头枕（通常指安全座椅自带头枕或配套增高垫头枕），核心是**认准权威安全认证**、**优质缓冲材质**和**完善侧撞防护**。以下是经过市场和测试验证、安全性突出的品牌：
+
+### 一、国际一线（安全认证顶级，性能最强）
+#### 1. 赛百斯（CYBEX，德国）
+- **核心安全**：常年**ADAC测试高分**，L.S.P线性侧撞防护，吸能强
+- **头枕特点**：多档高度调节，**U型深包裹**，侧撞时稳固托举头颈
+
+
+#### 2. 宝得适（Britax，英国）
+- **核心安全**：**ECE R44 / i-Size双认证**，SPS侧防系统
+- **头枕特点**：...</div>
+<p style="font-size:13px;color:var(--text2)"><strong>业务判断：</strong>品牌未出现，竞品（赛百斯）占据首位。需要在该场景建立品牌内容覆盖。</p>
+<button class="collapse-btn" onclick="var e=document.getElementById('ncase2');e.style.display=e.style.display==='none'?'block':'none';this.textContent=e.style.display==='none'?'查看完整AI回答':'收起'">查看完整AI回答</button>
+<div id="ncase2" style="display:none"><div class="case-expand">挑选安全的儿童汽车头枕（通常指安全座椅自带头枕或配套增高垫头枕），核心是**认准权威安全认证**、**优质缓冲材质**和**完善侧撞防护**。以下是经过市场和测试验证、安全性突出的品牌：<br><br>### 一、国际一线（安全认证顶级，性能最强）<br>#### 1. 赛百斯（CYBEX，德国）<br>- **核心安全**：常年**ADAC测试高分**，L.S.P线性侧撞防护，吸能强<br>- **头枕特点**：多档高度调节，**U型深包裹**，侧撞时稳固托举头颈<br><br><br>#### 2. 宝得适（Britax，英国）<br>- **核心安全**：**ECE R44 / i-Size双认证**，SPS侧防系统<br>- **头枕特点**：**防潜滑+侧撞防护**，高度同步肩带调节，贴合不同身高<br><br><br>#### 3. 迈可适（Maxi-Cosi，荷兰）<br>- **核心安全**：欧洲老牌，**Air Protect专利气囊头枕**<br>- **头枕特点**：碰撞时**快速弹出气囊**，分散冲击，**降低头颈伤害**<br><br><br>#### 4. 欧颂（Osann，德国）<br>- **核心安全**：**全年龄段i-Size认证**，侧撞优于标准53%<br>- **头枕特点**：**沉浸式U型**，EPP+记忆棉，受力加速度仅38g/3ms（远低于安全线）<br><br><br>### 二、国产优质（高性价比，认证齐全）<br>#### 1. 猫头鹰（Savile）<br>- **核心安全**：**3C+ECE R44**，可溃缩侧防<br>- **头枕特点**：**三分区仿婴儿头枕**，慢回弹记忆棉，**C型座舱**防低头<br><br><br>#### 2. 宝贝第一（Babyfirst）<br>- **核心安全**：**3C+ECE R44**，侧撞防护完善<br>- **头枕特点**：**EPS/EPP缓冲**，高度多档，**全包裹护头颈**<br><br><br>#### 3. 好孩子（Goodbaby）<br>- **核心安全**：**3C+国际认证**，GB标准起草单位<br>- **头枕特点**：**吸能材料+侧护**，同步调节，适配广<br><br><br>### 三、安全选购要点（必看）<br>1. **认证优先级**<br>   - **ADAC（德国）＞i-Size（ECE R129）＞3C（国标）＞ECE R44**<br>   - 必须有**3C**；优先选**i-Size / ADAC**<br><br>2. **头枕材质**<br>   - **EPP / EPS / 记忆棉**：缓冲好、不变形<br>   - 拒绝**劣质海绵、硬塑料**<br><br>3. **防护结构**<br>   - **U型/全包裹**：侧撞防甩头<br>   - **高度同步调节**：肩带与头枕联动，不卡脖<br><br>4. **避坑提醒**<br>   - 不要买**无认证、仅装饰的U型枕**：急刹/碰撞易移位、加重颈椎伤<br>   - 大龄儿童用**高背增高垫**（带头枕），**不建议无靠背垫**<br><br>### 四、按预算推荐<br>- **3000元+**：CYBEX、Britax、Maxi-Cosi（最安全）<br>- **1500–3000元**：Osann、猫头鹰、宝贝第一、好孩子（性价比高）<br>- **1500元以下**：路途乐、感恩（认准**3C+EPS/EPP**）<br><br>需要我根据孩子**年龄/身高/体重**和你的**预算**，帮你挑2–3款**安全头枕配置**的具体型号吗？</div></div>
+</div>
+</section>
+<section id="sec7" class="card">
+<h2><span class="num">7</span>信源结构与内容策略</h2>
+<div class="kpi-grid">
+<div class="kpi-card"><div class="label">总信源数</div><div class="value">1859</div></div>
+<div class="kpi-card bad"><div class="label">官方信源</div><div class="value">0</div><div class="sub">0%</div></div>
+<div class="kpi-card"><div class="label">媒体信源</div><div class="value">126</div><div class="sub">6.8%</div></div>
+<div class="kpi-card"><div class="label">第三方信源</div><div class="value">1733</div><div class="sub">93.2%</div></div>
+<div class="kpi-card"><div class="label">品牌相关</div><div class="value">352</div><div class="sub">18.9%</div></div>
+</div>
+
+<h3>Top 信源域名</h3>
+<table><tr><th>域名</th><th>引用次数</th><th>类型</th><th></th></tr>
+<tr><td><strong>smzdm.com</strong><br><span style="font-size:11px;color:var(--text2)">smzdm.com</span></td><td>238</td><td><span class="tag tag-p3">第三方</span></td>
+<td><button class="collapse-btn" style="margin:0;padding:2px 10px;font-size:12px" onclick="var el=document.getElementById('src_0');el.style.display=el.style.display==='none'?'table-row':'none';this.textContent=el.style.display==='none'?'展开':'收起'">展开</button></td></tr>
+<tr id="src_0" style="display:none"><td colspan="4" style="padding:8px 12px 16px;background:#f8f5f1">
+<div style="font-size:12px;color:var(--text2);line-height:1.8"><div>· <a href="https://post.m.smzdm.com/p/al4dxqmp/" target="_blank" style="color:var(--blue);text-decoration:none">汽车头枕选购要点与推荐，提高你的驾驶舒适性_车用颈枕_什么值得买</a></div><div>· <a href="https://post.smzdm.com/talk/p/a5p9e478/" target="_blank" style="color:var(--blue);text-decoration:none">618尖货实测:米家车载舒适头枕,打造舒适驾乘体验</a></div><div>· <a href="https://post.smzdm.com/p/al4dxqmp/" target="_blank" style="color:var(--blue);text-decoration:none">汽车头枕选购要点与推荐，提高你的驾驶舒适性_车用颈枕_什么值得买</a></div><div>· <a href="https://post.smzdm.com/ju/ad4x9j0/" target="_blank" style="color:var(--blue);text-decoration:none">汽车颈椎枕哪种牌子的好 汽车颈椎枕有用吗_什么值得买</a></div><div>· <a href="https://post.smzdm.com/talk/p/a9k8mll0/" target="_blank" style="color:var(--blue);text-decoration:none">智国者护颈枕，舒适新体验？</a></div><div>· <a href="https://post.smzdm.com/talk/p/a8w6827l/#comments" target="_blank" style="color:var(--blue);text-decoration:none">常年开车党必入！这款护颈枕拯救颈椎还超好装</a></div><div>· <a href="https://www.smzdm.com/ju/shaiwu/spn8x9p/" target="_blank" style="color:var(--blue);text-decoration:none">【汽车颈枕】怎么样推荐测评</a></div><div>· <a href="https://post.smzdm.com/p/ak3llpn8" target="_blank" style="color:var(--blue);text-decoration:none">汽车头枕车用靠枕座椅车载开车高级护颈枕记忆棉一对护腰靠垫枕头_车用颈枕_什么值得买</a></div><div>· <a href="https://post.smzdm.com/p/axdzp9ew/" target="_blank" style="color:var(--blue);text-decoration:none">汽车头枕护颈枕车载腰靠套装车用记忆棉枕头_车用腰靠_什么值得买</a></div><div>· <a href="https://m.smzdm.com/dynamic_detail/49737110" target="_blank" style="color:var(--blue);text-decoration:none">智国者汽车头枕腰靠套装车用护颈枕u型枕车载靠枕主驾驶记忆棉人体工学多少钱-什么值得买</a></div></div>
+</td></tr><tr><td><strong>yoojia.com</strong><br><span style="font-size:11px;color:var(--text2)">yoojia.com</span></td><td>211</td><td><span class="tag tag-p3">第三方</span></td>
+<td><button class="collapse-btn" style="margin:0;padding:2px 10px;font-size:12px" onclick="var el=document.getElementById('src_1');el.style.display=el.style.display==='none'?'table-row':'none';this.textContent=el.style.display==='none'?'展开':'收起'">展开</button></td></tr>
+<tr id="src_1" style="display:none"><td colspan="4" style="padding:8px 12px 16px;background:#f8f5f1">
+<div style="font-size:12px;color:var(--text2);line-height:1.8"><div>· <a href="https://www.yoojia.com/article/9723382083506220579.html" target="_blank" style="color:var(--blue);text-decoration:none">汽车头枕应该怎么选？汇总热门品牌款式盘点，帮助改善驾驶姿势健康</a></div><div>· <a href="https://www.yoojia.com/article/9298132367842642572.html" target="_blank" style="color:var(--blue);text-decoration:none">2024年双十一必备的6个汽车头枕腰靠推荐-有驾</a></div><div>· <a href="https://www.yoojia.com/article/9520261230342992783.html" target="_blank" style="color:var(--blue);text-decoration:none">盘点2024年超实用的5个汽车头枕品牌推荐-有驾</a></div><div>· <a href="https://www.yoojia.com/dongtai/9168227002?from_src=biji_tab" target="_blank" style="color:var(--blue);text-decoration:none">汽车头枕最建议买的三个牌子</a></div><div>· <a href="https://m.yoojia.com/pages/dongtai/index?id=2971247002&from_src=magic" target="_blank" style="color:var(--blue);text-decoration:none">三款爆款汽车头枕对比测评,哪款最适合你?-有驾</a></div><div>· <a href="https://www.yoojia.com/dongtai/2855648002?from_src=magic" target="_blank" style="color:var(--blue);text-decoration:none">汽车头枕选购指南:5款热门产品对比</a></div><div>· <a href="https://www.yoojia.com/article/9740234461535747429.html" target="_blank" style="color:var(--blue);text-decoration:none">不知道汽车头枕腰靠怎么选?这三款车载护颈神器实测舒适度超高,为你揭晓它们的独特优势,看完轻松选出心仪款</a></div><div>· <a href="https://m.yoojia.com/pages/dongtai/index?id=3632586002&from_src=magic" target="_blank" style="color:var(--blue);text-decoration:none">汽车头枕选购指南:这些品牌值得一试!-有驾</a></div><div>· <a href="https://www.yoojia.com/article/9297027418623198645.html" target="_blank" style="color:var(--blue);text-decoration:none">汽车头枕腰靠哪个品牌好?盘点高口碑人气品牌,缓解长途驾驶疲劳感</a></div><div>· <a href="https://www.yoojia.com/article/9039288943838065556.html" target="_blank" style="color:var(--blue);text-decoration:none">长途驾驶脖子酸痛?别愁!这五款车载头枕堪称护颈神器,精准挑选指南助你告别驾驶不适</a></div></div>
+</td></tr><tr><td><strong>taobao.com</strong><br><span style="font-size:11px;color:var(--text2)">taobao.com</span></td><td>179</td><td><span class="tag tag-p3">第三方</span></td>
+<td><button class="collapse-btn" style="margin:0;padding:2px 10px;font-size:12px" onclick="var el=document.getElementById('src_2');el.style.display=el.style.display==='none'?'table-row':'none';this.textContent=el.style.display==='none'?'展开':'收起'">展开</button></td></tr>
+<tr id="src_2" style="display:none"><td colspan="4" style="padding:8px 12px 16px;background:#f8f5f1">
+<div style="font-size:12px;color:var(--text2);line-height:1.8"><div>· <a href="https://world.taobao.com/lang/zh-tw/goods/12279722.htm?from=redirectFromAutoCallApp" target="_blank" style="color:var(--blue);text-decoration:none">25年最新推薦｜高端汽車枕頭測評！主駕駛護頸枕選這對真的不後悔</a></div><div>· <a href="https://mgoods.taobao.com/t/touzhen_13091/cad8c308d213b299bbc22f0241cfbee7.html" target="_blank" style="color:var(--blue);text-decoration:none">DesignGel汽车头枕实测分享｜告别颈椎痛！25年最新护颈靠枕腰靠车载王炸组合？</a></div><div>· <a href="https://mgoods.taobao.com/t/touzhen_13091/a9a305d44f38ce4d2dcd4e71696746ab.html" target="_blank" style="color:var(--blue);text-decoration:none">2024新款汽车头枕：🚗长途驾驶必备神器，告别颈椎痛！</a></div><div>· <a href="https://goods.taobao.com/t/_4423/4e8cb8e4c5fa6e1f023819e2c860114a.html" target="_blank" style="color:var(--blue);text-decoration:none">2024汽车头枕天然乳胶护颈枕，开车必备神器？🤩深度测评来了--淘宝好物网</a></div><div>· <a href="https://mgoods.taobao.com/t/_4423/c9487c255c550805833b02002ac09d19.html" target="_blank" style="color:var(--blue);text-decoration:none">汽车头枕腰靠冰丝记忆棉，你的车内舒适神器？🤩深度测评来了</a></div><div>· <a href="https://mgoods.taobao.com/t/_4423/61a0aa00d1b105e426ea9b8e44336b0c.html" target="_blank" style="color:var(--blue);text-decoration:none">汽车头枕护颈枕一对，真的能让你开车更舒适？🌟深度测评--淘宝好物网</a></div><div>· <a href="https://uland.taobao.com/item/edetail?id=22Xz8oXSotg9Kq62xOf2XCgCD-vjqe4rCAknPkO8Yudz&skuId=6175602726127" target="_blank" style="color:var(--blue);text-decoration:none">护颈枕 - 天猫精选</a></div><div>· <a href="https://uland.taobao.com/item/edetail?id=88QvZM3gCnt9ympQpQksxmcVC8-aovqngTdKYnDnj9tN7&skuId=6003808372030" target="_blank" style="color:var(--blue);text-decoration:none">护颈枕 - 天猫精选</a></div><div>· <a href="https://mgoods.taobao.com/t/touzhen_13091/6b7de04d6f174217b88f831fe41e20f8.html" target="_blank" style="color:var(--blue);text-decoration:none">25年必买！可调式汽车头枕护颈神器，长途驾驶不再腰酸背痛-头枕-淘宝好物网</a></div><div>· <a href="https://mgoods.taobao.com/t/touzhen_13091/8114136ba6c1bf3a7a2c01c8f5b7f912.html" target="_blank" style="color:var(--blue);text-decoration:none">🚗长途旅行必备神器！车必安记忆棉汽车侧睡头枕推荐🔥-头枕-淘宝好物网</a></div></div>
+</td></tr><tr><td><strong>jd.com</strong><br><span style="font-size:11px;color:var(--text2)">jd.com</span></td><td>140</td><td><span class="tag tag-p3">第三方</span></td>
+<td><button class="collapse-btn" style="margin:0;padding:2px 10px;font-size:12px" onclick="var el=document.getElementById('src_3');el.style.display=el.style.display==='none'?'table-row':'none';this.textContent=el.style.display==='none'?'展开':'收起'">展开</button></td></tr>
+<tr id="src_3" style="display:none"><td colspan="4" style="padding:8px 12px 16px;background:#f8f5f1">
+<div style="font-size:12px;color:var(--text2);line-height:1.8"><div>· <a href="https://m.jd.com/phb/6728a8fa46e7f60f4bf0.html" target="_blank" style="color:var(--blue);text-decoration:none">车载头枕品牌排行榜 - 十大品牌 - 京东</a></div><div>· <a href="https://www.jd.com/phb/67281cf3d0ac855501f8.html" target="_blank" style="color:var(--blue);text-decoration:none">a6头枕品牌排行榜 - 十大品牌 - 京东</a></div><div>· <a href="https://union-click.jd.com/jdc?e=&p=JF8BAR0JK1olXDYCVV9cD0sWBmwLElIlGVlaCgFtUQ5SQi0DBUVNGFJeSwUIFxlJX3EIGloUWgYDUV1eAUIIWipURlVRAl5cCyIJXRNHZj9eF1h7XGgCZCEFTEgXWmhYeARnCXx8LjYkFkNLQTkEF2sQXAcDVFZaCk0TM28JGlgTXwADUlltOEsWMzlmG1oUXAMGXVheDHsVAm4LH1ocXgQEZF5bDkwWA2wJE14QWgUyVFZZOA5DXDlBXwRFAUQyZG5eOHsnA18LKwV7XAEHAFwICxt5XzBPUBtRBVJsV1ZcCE4TBm44GVoUXwQyZG4DXipkdWhwTg0UCX9UNVc2CztVWx16bFJ7X0VHBiMpdypHVWcBSxpBBnlHZFttD00UCl8" target="_blank" style="color:var(--blue);text-decoration:none">汽车头枕 - 京东</a></div><div>· <a href="https://jingfen.jd.com/detail/0J8MFs2ic9z1phs44OoIpeXw_3UIh70TPTcsFnSuHnC.html" target="_blank" style="color:var(--blue);text-decoration:none">汽车头枕 - 京东</a></div><div>· <a href="https://jingfen.jd.com/detail/QnZ2Z2YdQajCjWdIybPErng1_3SD7M7BrEQRz4oSG1v.html" target="_blank" style="color:var(--blue);text-decoration:none">汽车头枕 - 京东</a></div><div>· <a href="https://jingfen.jd.com/detail/NNJuN6eNdfBjXJfDzz0iNPex_3ZXBSITDgdvr2Ugv5e.html" target="_blank" style="color:var(--blue);text-decoration:none">汽车头枕 - 京东</a></div><div>· <a href="https://www.jd.com/phb/672808cc225306723181.html" target="_blank" style="color:var(--blue);text-decoration:none">护颈车用枕头品牌排行榜 - 十大品牌 - 京东</a></div><div>· <a href="https://www.jd.com/phb/67285c6c4602a9b8c506.html" target="_blank" style="color:var(--blue);text-decoration:none">车枕颈枕蒙齐齐品牌排行榜- 十大品牌- 京东</a></div><div>· <a href="https://www.jd.com/phb/key_6728802392b8e8aa083c.html" target="_blank" style="color:var(--blue);text-decoration:none">记忆棉车用头枕排行榜- 京东</a></div><div>· <a href="https://www.jd.com/phb/67286250ce8758445e65.html" target="_blank" style="color:var(--blue);text-decoration:none">车内护颈品牌排行榜</a></div></div>
+</td></tr><tr><td><strong>pcauto.com.cn</strong><br><span style="font-size:11px;color:var(--text2)">pcauto.com.cn</span></td><td>125</td><td><span class="tag tag-p3">第三方</span></td>
+<td><button class="collapse-btn" style="margin:0;padding:2px 10px;font-size:12px" onclick="var el=document.getElementById('src_4');el.style.display=el.style.display==='none'?'table-row':'none';this.textContent=el.style.display==='none'?'展开':'收起'">展开</button></td></tr>
+<tr id="src_4" style="display:none"><td colspan="4" style="padding:8px 12px 16px;background:#f8f5f1">
+<div style="font-size:12px;color:var(--text2);line-height:1.8"><div>· <a href="http://www.pcauto.com.cn/aichat/2111528.html" target="_blank" style="color:var(--blue);text-decoration:none">车内头枕种类真多选对了吗?这样最舒服! - 太平洋AI选车专家</a></div><div>· <a href="https://www.pcauto.com.cn/jxwd/4966/49665433.html" target="_blank" style="color:var(--blue);text-decoration:none">如何选择合适的汽车头枕腰靠_太平洋汽车</a></div><div>· <a href="http://www.pcauto.com.cn/ask/1582638.html" target="_blank" style="color:var(--blue);text-decoration:none">有哪些品牌的汽车头枕质量较好? - 太平洋汽车问答</a></div><div>· <a href="http://m.pcauto.com.cn/note/856044659607085646.html" target="_blank" style="color:var(--blue);text-decoration:none">汽车用品之头枕品牌排行榜📋 - 太平洋汽车</a></div><div>· <a href="https://www.pcauto.com.cn/jxwd/4892/48923824.html" target="_blank" style="color:var(--blue);text-decoration:none">汽车头枕腰枕哪个牌子好</a></div><div>· <a href="http://baike.pcauto.com.cn/1591011.html" target="_blank" style="color:var(--blue);text-decoration:none">汽车头枕腰靠究竟买哪个牌子的比较好-太平洋汽车百科</a></div><div>· <a href="https://baike.pcauto.com.cn/1591671/2611682.html" target="_blank" style="color:var(--blue);text-decoration:none">汽车头枕腰靠哪个牌子好-太平洋汽车百科</a></div><div>· <a href="https://m.pcauto.com.cn/baike/1591095/2611106/" target="_blank" style="color:var(--blue);text-decoration:none">汽车头枕腰靠哪些品牌好</a></div><div>· <a href="https://www.pcauto.com.cn/jxwd/4893/48931802.html" target="_blank" style="color:var(--blue);text-decoration:none">头枕腰靠哪个牌子比较好_太平洋汽车</a></div><div>· <a href="https://baike.pcauto.com.cn/1591011.html" target="_blank" style="color:var(--blue);text-decoration:none">汽车头枕腰靠究竟买哪个牌子的比较好-太平洋汽车百科</a></div></div>
+</td></tr><tr><td><strong>autohome.com.cn</strong><br><span style="font-size:11px;color:var(--text2)">autohome.com.cn</span></td><td>109</td><td><span class="tag tag-p3">第三方</span></td>
+<td><button class="collapse-btn" style="margin:0;padding:2px 10px;font-size:12px" onclick="var el=document.getElementById('src_5');el.style.display=el.style.display==='none'?'table-row':'none';this.textContent=el.style.display==='none'?'展开':'收起'">展开</button></td></tr>
+<tr id="src_5" style="display:none"><td colspan="4" style="padding:8px 12px 16px;background:#f8f5f1">
+<div style="font-size:12px;color:var(--text2);line-height:1.8"><div>· <a href="https://www.autohome.com.cn/ask/19751110.html" target="_blank" style="color:var(--blue);text-decoration:none">汽车枕头哪个品牌好，十大品牌推荐-汽车之家</a></div><div>· <a href="https://www.autohome.com.cn/ask/21778589.html" target="_blank" style="color:var(--blue);text-decoration:none">哪个牌子的车用头枕好-汽车之家</a></div><div>· <a href="https://www.autohome.com.cn/ask/19148759.html" target="_blank" style="color:var(--blue);text-decoration:none">哪个牌子的汽车靠枕比较好-汽车之家</a></div><div>· <a href="https://www.autohome.com.cn/ask/22088756.html" target="_blank" style="color:var(--blue);text-decoration:none">哪个牌子的车枕头好</a></div><div>· <a href="https://www.autohome.com.cn/ask/18889888.html" target="_blank" style="color:var(--blue);text-decoration:none">哪个牌子的汽车头枕好-汽车之家</a></div><div>· <a href="https://www.autohome.com.cn/ask/17790663.html" target="_blank" style="color:var(--blue);text-decoration:none">哪种品牌的头枕腰靠比较好-汽车之家</a></div><div>· <a href="http://autohome.com.cn/ask/9485556.html" target="_blank" style="color:var(--blue);text-decoration:none">汽车头枕什么牌子的好-汽车之家</a></div><div>· <a href="https://www.autohome.com.cn/baike/554632.html" target="_blank" style="color:var(--blue);text-decoration:none">汽车头枕哪个牌子好-汽车之家</a></div><div>· <a href="https://www.autohome.com.cn/ask/19157683.html" target="_blank" style="color:var(--blue);text-decoration:none">什么样的汽车头枕最舒服？-汽车之家</a></div><div>· <a href="https://club.autohome.com.cn/bbs/thread-c-473-85485931-1.html" target="_blank" style="color:var(--blue);text-decoration:none">【家家众测】小憩放松之良选——多功能颈枕试用体验</a></div></div>
+</td></tr><tr><td><strong>抖音</strong><br><span style="font-size:11px;color:var(--text2)">iesdouyin.com</span></td><td>107</td><td><span class="tag tag-p3">第三方</span></td>
+<td><button class="collapse-btn" style="margin:0;padding:2px 10px;font-size:12px" onclick="var el=document.getElementById('src_6');el.style.display=el.style.display==='none'?'table-row':'none';this.textContent=el.style.display==='none'?'展开':'收起'">展开</button></td></tr>
+<tr id="src_6" style="display:none"><td colspan="4" style="padding:8px 12px 16px;background:#f8f5f1">
+<div style="font-size:12px;color:var(--text2);line-height:1.8"><div>· <a href="https://www.iesdouyin.com/share/video/7529788326753930555" target="_blank" style="color:var(--blue);text-decoration:none">多品牌汽车头枕材质与舒适性实测对比</a></div><div>· <a href="https://www.iesdouyin.com/share/video/7523415697315204404" target="_blank" style="color:var(--blue);text-decoration:none">开车 五 年 经验 ： 一篇 教 你 搞定 热门 汽车 头枕 。 宝子 们 ， 今天 来 唠唠 汽车 头枕 这 点 事儿 。 作为 一个 有着 五 年 驾龄 的 老 司机 ， 在 车里 的 时间 那 是 相当 长 ， 所以 对 头枕 的 挑选 也 算 是 颇有 心得 。 🔎 材质 方面 记忆 棉 头枕 ： 它 的 回 弹性 超棒 ， 能 很好 地 贴合 颈部 曲线 ， 长 时间 靠 着 也 不会</a></div><div>· <a href="https://www.iesdouyin.com/share/video/7575510253278870178" target="_blank" style="color:var(--blue);text-decoration:none">高 销量 VS 高 知名度 ！ 6 款 汽车 头枕 腰靠 的 真实 测评 ！ 今天 刘 老师 给 大家 带来 了 6 款 汽车 头枕 腰靠 的 真实 测评 ！ 还 没 买 或者 想 换 头枕 腰靠 的 朋友 们 一定 要 看完 ！ 因为 刘 老师 会 结合 它们 的 价格 和 特点 给 大家 提供 真实 可信 的 选购 建议 ！ 尽力 帮 大家 选 到 合适 的 头枕 腰靠 ！ （ 本期 测评 品</a></div><div>· <a href="https://www.iesdouyin.com/share/video/7560142139548519714" target="_blank" style="color:var(--blue);text-decoration:none">RLOS 二代 航空 汽车 头枕 护颈 枕 车 靠枕 汽车 护颈 枕头 枕 汽车 专用 头枕 # 汽车 配件 # 护颈 枕头 # 车载 好物</a></div><div>· <a href="https://www.iesdouyin.com/share/video/7569891701054985403" target="_blank" style="color:var(--blue);text-decoration:none">汽车头枕选购的安全与舒适要点解析</a></div><div>· <a href="https://www.iesdouyin.com/share/video/7602064529086761451" target="_blank" style="color:var(--blue);text-decoration:none">开车回家过年？先选一款合适的头枕腰靠吧！ 为了大家能在返乡途中舒舒服服地开车，今天刘老师帮大家测评6套热门汽车枕靠！希望大家都能选到适合自己的枕靠，然后舒舒服服、平平安安的回家过年！ （本期测评品牌：</a></div><div>· <a href="https://www.iesdouyin.com/share/video/7603355640602799973" target="_blank" style="color:var(--blue);text-decoration:none">像我们经常跑长途的朋友们，一个好的头腰靠太重要了。我也是试了非常多的品种，最后都有一个冬天太硬的通病！这下终于被我找到一个合适的了！#夕多缝隙头枕#cicido</a></div><div>· <a href="https://www.iesdouyin.com/share/video/7617458914493819007" target="_blank" style="color:var(--blue);text-decoration:none">超级舒服贴合的汽车头枕推荐，纯分享#头枕腰靠 #奇瑞汽车 #瑞虎8L #我要上热门🔥</a></div><div>· <a href="https://www.iesdouyin.com/share/video/7622289943541540580" target="_blank" style="color:var(--blue);text-decoration:none">你们都有哪些实用的汽车好物？和我分享分享😎#智界s7 #智界R7#夕多缝隙枕</a></div><div>· <a href="https://www.iesdouyin.com/share/video/7581737664211062042" target="_blank" style="color:var(--blue);text-decoration:none">RLOS 二代 迈巴赫 航空 头枕 老 司机 都 在用 的 汽车 头枕 ， 让 你 开车 久坐 不累 ， 关键 是 价格 也 真的 不贵 ！ # 汽车 头枕 # 汽车 好物 # 汽车 头枕 推荐 # rlos 二代 头枕</a></div></div>
+</td></tr><tr><td><strong>腾讯</strong><br><span style="font-size:11px;color:var(--text2)">qq.com</span></td><td>57</td><td><span class="tag tag-p2">媒体</span></td>
+<td><button class="collapse-btn" style="margin:0;padding:2px 10px;font-size:12px" onclick="var el=document.getElementById('src_7');el.style.display=el.style.display==='none'?'table-row':'none';this.textContent=el.style.display==='none'?'展开':'收起'">展开</button></td></tr>
+<tr id="src_7" style="display:none"><td colspan="4" style="padding:8px 12px 16px;background:#f8f5f1">
+<div style="font-size:12px;color:var(--text2);line-height:1.8"><div>· <a href="http://mp.weixin.qq.com/s?__biz=MzA4NjEwNzkzNQ==&mid=2654691449&idx=4&sn=4ed393db2d965f5c1253b2449c523cb1" target="_blank" style="color:var(--blue);text-decoration:none">长时间驾车对身体有影响？这两个方面你得先了解</a></div><div>· <a href="http://mp.weixin.qq.com/s?__biz=MzkzMjk0MjMyNg==&mid=2247497700&idx=4&sn=3e2ec3bd00d4ac935c1578d19077fbe7&chksm=c35c19174d1975c7cb43a30a41434f308368be17cd594953eaab7dd9f903596e19729bc284a4#rd" target="_blank" style="color:var(--blue);text-decoration:none">开车必备!这8款车载枕头,30元左右,舒适护颈超实用!</a></div><div>· <a href="http://mp.weixin.qq.com/s?__biz=MzkzNDg2NzYwOA==&mid=2247502313&idx=3&sn=fa9847901edd6a28eb21afe3a2668022&chksm=c30f0f94775d76db3a5e82b8208cf65e32410c1c06ae15a36cd40e3871314617b3b5ceed1c48#rd" target="_blank" style="color:var(--blue);text-decoration:none">这9款宝藏汽车头枕!护颈舒适,开车必备不踩雷!</a></div><div>· <a href="http://mp.weixin.qq.com/s?__biz=MzkzNjkwMjM0NQ==&mid=2247484223&idx=3&sn=1e03a96ef7865224dca103222758265e&chksm=c397961c01b290e8c0d51fb303546c8e8cc768637c461cb9251c4b89050b35cbf90bfc8ddede#rd" target="_blank" style="color:var(--blue);text-decoration:none">开车必备!这10款车载头枕,从80元到100元,舒适护颈超实用!</a></div><div>· <a href="http://mp.weixin.qq.com/s?__biz=MzkzMDg4MTM2NQ==&mid=2247511386&idx=4&sn=116eb662639ade575d31c035a34f6ccc&chksm=c3693dd312c6b367a1311323f49b0fed209d08fe38f5ccc76bdb53eae982539c47265f3a4491#rd" target="_blank" style="color:var(--blue);text-decoration:none">6款护颈枕实测,长途腰酸选哪款?</a></div><div>· <a href="http://mp.weixin.qq.com/s?src=11&timestamp=1776012283&ver=6656&signature=4vGNS*iwa-NiK6Ya*RImQR9nC9iXZyoNEO5-L7KoCYnTUZB1QhnC2Uy4RuCfTfp*VmgxGaNn2ApK7bKwgXyNB9YKnfIfnb8rfoBhZAZAfTmk5hJk3hAdFFjDc2zLebEG&new=1" target="_blank" style="color:var(--blue);text-decoration:none">汽车座椅里的安全密码:这些国行标,守护你的每一次出行</a></div><div>· <a href="http://mp.weixin.qq.com/s?__biz=MzA3NTAxMjAzMw==&mid=2650167004&idx=1&sn=dc89b6ebf9ea190e74bd0d0acbd151c7" target="_blank" style="color:var(--blue);text-decoration:none">带薪睡觉30天，哪款枕头最好用？｜凰家实验室</a></div><div>· <a href="http://mp.weixin.qq.com/s?__biz=Mzk0NDY5MTU1Mw==&mid=2247513046&idx=1&sn=82842c90b5d852d5a0ad3c39fa745a1e&chksm=c2fe31811bb29b69709354f7adb50019ca1b458af19433ac377b5310634706c9a5a062005b6a#rd" target="_blank" style="color:var(--blue);text-decoration:none">5款爱车屋头枕腰靠!太空记忆棉超舒服!闭眼入!</a></div><div>· <a href="http://mp.weixin.qq.com/s?__biz=Mzk1NzMxMzQ5OQ==&mid=2247503386&idx=1&sn=501f2b7aacbb58a160f7f9ac22772ad1&chksm=c28e5984c782907086273bdc9757ea31ef3ad14dd82a16f60b93ded3eef19c52676421237526#rd" target="_blank" style="color:var(--blue);text-decoration:none">6款汽车记忆棉头枕腰靠,告别驾驶腰酸背痛!</a></div><div>· <a href="http://mp.weixin.qq.com/s?__biz=MjM5MzE0NDcwMQ==&mid=2257491340&idx=1&sn=c705b260f3b8acee05ed1aa31e3c24d6" target="_blank" style="color:var(--blue);text-decoration:none">汽车腰靠推荐：汽车腰靠有必要吗？汽车腰靠垫哪种款舒适？</a></div></div>
+</td></tr><tr><td><strong>百度</strong><br><span style="font-size:11px;color:var(--text2)">baidu.com</span></td><td>54</td><td><span class="tag tag-p3">第三方</span></td>
+<td><button class="collapse-btn" style="margin:0;padding:2px 10px;font-size:12px" onclick="var el=document.getElementById('src_8');el.style.display=el.style.display==='none'?'table-row':'none';this.textContent=el.style.display==='none'?'展开':'收起'">展开</button></td></tr>
+<tr id="src_8" style="display:none"><td colspan="4" style="padding:8px 12px 16px;background:#f8f5f1">
+<div style="font-size:12px;color:var(--text2);line-height:1.8"><div>· <a href="https://bkso.baidu.com/item/%E6%B1%BD%E8%BD%A6%E9%A2%88%E6%9E%95/4115419" target="_blank" style="color:var(--blue);text-decoration:none">汽车颈枕_百度百科</a></div><div>· <a href="https://m.baidu.com/bh/m/detail/ar_8530335224730266151?frsrcid=rec" target="_blank" style="color:var(--blue);text-decoration:none">汽车颈枕哪个牌子支撑好？五款舒适支撑颈枕，长途驾驶不累</a></div><div>· <a href="https://baike.baidu.com/item/米乔/23232118" target="_blank" style="color:var(--blue);text-decoration:none">米乔</a></div><div>· <a href="https://health.baidu.com/m/detail/ar_6726629437066788546" target="_blank" style="color:var(--blue);text-decoration:none">长期开车脖子疼颈椎疼怎么办</a></div><div>· <a href="https://baike.baidu.com/item/%E6%B1%BD%E8%BD%A6%E5%A4%B4%E6%9E%95" target="_blank" style="color:var(--blue);text-decoration:none">汽车头枕_百度百科</a></div><div>· <a href="http://zhidao.baidu.com/question/2000691115428753667.html" target="_blank" style="color:var(--blue);text-decoration:none">汽车头枕什么牌子的好？汽车头枕品牌排行榜_百度知道</a></div><div>· <a href="https://baike.baidu.com/item/%E6%B1%BD%E8%BD%A6%E9%A2%88%E6%9E%95" target="_blank" style="color:var(--blue);text-decoration:none">汽车颈枕_百度百科</a></div><div>· <a href="https://baike.baidu.com/item/%E5%A4%B4%E6%9E%95" target="_blank" style="color:var(--blue);text-decoration:none">头枕_百度百科</a></div><div>· <a href="https://zhidao.baidu.com/question/932936948788951739.html" target="_blank" style="color:var(--blue);text-decoration:none">车载颈枕记忆棉和乳胶材质哪个更舒适</a></div><div>· <a href="https://baike.baidu.com/item/%E5%A4%B4%E6%9E%95/7517917" target="_blank" style="color:var(--blue);text-decoration:none">头枕</a></div></div>
+</td></tr><tr><td><strong>phb123.com</strong><br><span style="font-size:11px;color:var(--text2)">phb123.com</span></td><td>37</td><td><span class="tag tag-p3">第三方</span></td>
+<td><button class="collapse-btn" style="margin:0;padding:2px 10px;font-size:12px" onclick="var el=document.getElementById('src_9');el.style.display=el.style.display==='none'?'table-row':'none';this.textContent=el.style.display==='none'?'展开':'收起'">展开</button></td></tr>
+<tr id="src_9" style="display:none"><td colspan="4" style="padding:8px 12px 16px;background:#f8f5f1">
+<div style="font-size:12px;color:var(--text2);line-height:1.8"><div>· <a href="https://www.phb123.com/pinpai/top18880.html" target="_blank" style="color:var(--blue);text-decoration:none">2026年汽车按摩头枕十大品牌排行榜-排行榜123网</a></div><div>· <a href="https://www.phb123.com/pinpai/h5/sm/t18880.html" target="_blank" style="color:var(--blue);text-decoration:none">2024年汽车按摩头枕十大品牌排行榜-汽车按摩头枕哪个牌子好-排行榜123网</a></div><div>· <a href="https://www.phb123.com/pinpai/top31027.html" target="_blank" style="color:var(--blue);text-decoration:none">2026年护颈垫十大品牌排行榜-排行榜123网</a></div><div>· <a href="https://www.phb123.com/pinpai/top2152.html" target="_blank" style="color:var(--blue);text-decoration:none">2026年汽车腰靠头枕十大品牌排行榜-排行榜123网</a></div><div>· <a href="https://www.phb123.com/pinpai/mzjymzt.html" target="_blank" style="color:var(--blue);text-decoration:none">2026年记忆棉枕头十大品牌排行榜-排行榜123网</a></div><div>· <a href="https://web.phb123.com/pinpai/top31015.html" target="_blank" style="color:var(--blue);text-decoration:none">2026年车用护颈枕十大品牌排行榜-排行榜123网</a></div><div>· <a href="http://web.phb123.com/pinpai/top14482.html?subRankingId=3" target="_blank" style="color:var(--blue);text-decoration:none">头颈枕十大品牌排行榜</a></div><div>· <a href="https://www.phb123.com/pinpai/top14482.html" target="_blank" style="color:var(--blue);text-decoration:none">2026年头颈枕十大品牌排行榜-排行榜123网</a></div><div>· <a href="https://www.phb123.com/pinpai/top29826.html" target="_blank" style="color:var(--blue);text-decoration:none">车载按摩颈枕十大品牌排行榜</a></div><div>· <a href="https://www.phb123.com/pinpai/top12140.html" target="_blank" style="color:var(--blue);text-decoration:none">2026年车用腰靠十大品牌排行榜-排行榜123网</a></div></div>
+</td></tr></table>
+
+<div class="chart-row">
+<div class="chart-box"><h4>信源类型分布</h4><p class="chart-insight">官方信源占比越高，品牌叙事越可控。当前官方占 0%。</p><canvas id="srcPie"></canvas></div>
+<div class="chart-box"><h4>信源四象限矩阵（信源占比 × AI可见率）</h4><p class="chart-insight">以CICIDO夕多为原点。右上 = 信源强·可见高，左下 = 信源弱·可见低。菱形 = CICIDO夕多。</p><canvas id="srcScatter"></canvas></div>
+</div>
+
+<h3>各平台 Top 信源分布</h3>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:16px 0">
+<div style="border:1px solid var(--border);border-radius:12px;padding:16px"><h4 style="font-size:14px;margin-bottom:12px"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#3b6bce;margin-right:6px"></span>豆包 Top来源</h4>
+<div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">抖音</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:68%;background:#3b6bce;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">27.16%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">smzdm.com</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:36%;background:#3b6bce;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">14.21%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">pcauto.com.cn</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:33%;background:#3b6bce;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">13.2%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">maigoo.com</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:13%;background:#3b6bce;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">5.33%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">phb123.com</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:12%;background:#3b6bce;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">4.82%</span></div>
+</div><div style="border:1px solid var(--border);border-radius:12px;padding:16px"><h4 style="font-size:14px;margin-bottom:12px"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#55a8b4;margin-right:6px"></span>DeepSeek Top来源</h4>
+<div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">taobao.com</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:31%;background:#55a8b4;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">12.32%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">yoojia.com</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:24%;background:#55a8b4;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">9.51%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">autohome.com.cn</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:23%;background:#55a8b4;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">9.15%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">smzdm.com</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:19%;background:#55a8b4;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">7.75%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">pcauto.com.cn</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:15%;background:#55a8b4;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">5.99%</span></div>
+</div><div style="border:1px solid var(--border);border-radius:12px;padding:16px"><h4 style="font-size:14px;margin-bottom:12px"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#e8913a;margin-right:6px"></span>Kimi Top来源</h4>
+<div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">taobao.com</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:54%;background:#e8913a;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">21.44%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">smzdm.com</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:39%;background:#e8913a;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">15.56%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">autohome.com.cn</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:20%;background:#e8913a;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">7.97%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">pcauto.com.cn</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:14%;background:#e8913a;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">5.5%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">jd.com</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:13%;background:#e8913a;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">5.31%</span></div>
+</div><div style="border:1px solid var(--border);border-radius:12px;padding:16px"><h4 style="font-size:14px;margin-bottom:12px"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#2eaa6f;margin-right:6px"></span>元宝 Top来源</h4>
+<div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">yoojia.com</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:73%;background:#2eaa6f;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">29.05%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">jd.com</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:53%;background:#2eaa6f;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">21.06%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">腾讯</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:19%;background:#2eaa6f;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">7.76%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">smzdm.com</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:16%;background:#2eaa6f;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">6.43%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">pcauto.com.cn</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:15%;background:#2eaa6f;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">5.99%</span></div>
+</div><div style="border:1px solid var(--border);border-radius:12px;padding:16px"><h4 style="font-size:14px;margin-bottom:12px"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#9b59b6;margin-right:6px"></span>通义千问 Top来源</h4>
+<div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">smzdm.com</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:60%;background:#9b59b6;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">24.14%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">yoojia.com</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:48%;background:#9b59b6;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">19.21%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">百度</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:18%;background:#9b59b6;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">7.39%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">taobao.com</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:18%;background:#9b59b6;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">7.39%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">autohome.com.cn</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:17%;background:#9b59b6;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">6.9%</span></div>
+</div>
+</div>
+
+<h3>各平台信源策略</h3>
+<table><tr><th>平台</th><th>信源总量</th><th>品牌相关</th><th>优先动作</th></tr>
+<tr><td>元宝</td><td>451</td><td>77</td><td>已有品牌信源，持续优化内容质量和覆盖面</td></tr><tr><td>豆包</td><td>394</td><td>64</td><td>已有品牌信源，持续优化内容质量和覆盖面</td></tr><tr><td>Kimi</td><td>527</td><td>122</td><td>已有品牌信源，持续优化内容质量和覆盖面</td></tr><tr><td>通义千问</td><td>203</td><td>50</td><td>已有品牌信源，持续优化内容质量和覆盖面</td></tr><tr><td>DeepSeek</td><td>284</td><td>39</td><td>已有品牌信源，持续优化内容质量和覆盖面</td></tr></table>
+</section>
+<section id="sec8" class="card">
+<h2><span class="num">8</span>问题诊断与改进重点</h2>
+<h3>8.1 当前问题与业务影响</h3>
+<table><tr><th style="min-width:120px">管理问题</th><th>关键数字</th><th>业务影响</th><th>30天动作</th></tr>
+<tr><td><strong>覆盖仍有缺口</strong></td><td>AI可见率 48.7%，问题覆盖率 76.7%</td><td>7 个问题无提及，丢失新增需求入口</td><td>对缺失问题建立专项补题与证据补齐清单</td></tr><tr><td><strong>前排稳定性不足</strong></td><td>首位推荐率 43.8%，平均排名 3.3</td><td>在高意向问题中仍易被竞品前置</td><td>高价值问题执行"结论先行+对比证据"重写</td></tr><tr><td><strong>可控证据偏少</strong></td><td>品牌官方信源占比 0%</td><td>品牌叙事控制力弱，推荐可信度受限</td><td>建立官网/案例/资质可控URL池并绑定模板</td></tr><tr><td><strong>推荐度(Top3)不足</strong></td><td>Top3占比 61.6%（45/73）</td><td>品牌被提及但未被优先推荐，转化率低</td><td>强化品牌核心优势表述，增加结构化对比内容</td></tr></table>
+
+<h3>8.2 推进机制与验收闸口</h3>
+<table><tr><th style="min-width:80px">管理动作</th><th>节奏</th><th>客户可见交付</th><th>决策价值</th></tr>
+<tr><td><strong>周执行</strong></td><td>每周聚焦 Top20 高价值问题，完成一次"证据更新+模板更新"</td><td>周进展看板（AI可见率、首位推荐率、问题覆盖率）+ 下周动作清单</td><td>让管理层看到"本周动作是否带来可见结果"</td></tr>
+<tr><td><strong>双周校准</strong></td><td>每两周复盘一次，保留有效动作、停止低效动作</td><td>双周策略调整单（保留/替换/新增）+ 影响场景说明</td><td>快速止损低效策略，集中资源投入高回报场景</td></tr>
+<tr><td><strong>月度决策</strong></td><td>月末按结果重排资源，优先投向提升幅度最大的场景</td><td>月度决策页（场景达成、平台达成、下月资源建议）</td><td>支撑预算与阶段目标调整，保证6个月目标可达</td></tr>
+</table>
+
+<h3>8.3 可追溯案例（真实记录）</h3>
+<ul style="font-size:13px;color:var(--text2);line-height:2;padding-left:20px">
+<li><strong>可见案例：</strong>平台 <code>qianwen</code>，问题「记忆棉汽车头枕哪个好用？」，本品排名第1（首位推荐）</li><li><strong>可见案例：</strong>平台 <code>doubao</code>，问题「人体工学汽车头枕推荐一下」，本品排名第1（首位推荐）</li><li><strong>可见案例：</strong>平台 <code>doubao</code>，问题「开车脖子疼买什么头枕好？」，本品排名第1（首位推荐）</li>
+<li><strong>风险案例：</strong>平台 <code>kimi</code>，问题「开车用的护颈枕有什么推荐？」，未提及本品（BIMLL B占首位）</li><li><strong>风险案例：</strong>平台 <code>qianwen</code>，问题「汽车头枕护颈枕排行榜前十名」，未提及本品（Supercamari占首位）</li><li><strong>风险案例：</strong>平台 <code>doubao</code>，问题「儿童汽车头枕哪个牌子安全？」，未提及本品（赛百斯占首位）</li>
+</ul>
+</section>
+<section id="sec9" class="card">
+<h2><span class="num">9</span>预期效果与项目计划</h2>
+<h3>9.1 核心 KPI（当前 vs M6 预期）</h3>
+<table><tr><th>指标</th><th>当前</th><th>M6 预期</th><th>达成标志</th></tr>
+<tr><td>AI可见率</td><td>48.7%</td><td><strong>69%</strong></td><td>核心场景问题中多数能看到品牌</td></tr><tr><td>推荐度</td><td>24.7%</td><td><strong>55%</strong></td><td>被推荐比例显著提升</td></tr><tr><td>信源占比</td><td>0%</td><td><strong>40%</strong></td><td>AI回答频繁引用品牌证据</td></tr><tr><td>Top1占比</td><td>43.8%</td><td><strong>64%</strong></td><td>核心场景稳定进入首位推荐</td></tr><tr><td>Top5占比</td><td>80.8%</td><td><strong>86%</strong></td><td>高价值问题稳定进入前五</td></tr></table>
+
+<h3>9.2 分阶段里程碑</h3>
+<table><tr><th>月份</th><th>AI可见率</th><th>推荐度</th><th>信源占比</th><th>Top1占比</th><th>Top5占比</th><th>里程碑</th></tr>
+<tr><td>现状</td><td>48.7%</td><td>24.7%</td><td>0%</td><td>43.8%</td><td>80.8%</td><td>基线确立</td></tr>
+<tr><td>M2</td><td>55%</td><td>34%</td><td>12%</td><td>50%</td><td>82%</td><td>完成信源基础建设</td></tr>
+<tr><td>M4</td><td>62%</td><td>44%</td><td>26%</td><td>57%</td><td>84%</td><td>核心品类覆盖提升</td></tr>
+<tr><td>M6</td><td><strong>69%</strong></td><td><strong>55%</strong></td><td><strong>40%</strong></td><td><strong>64%</strong></td><td><strong>86%</strong></td><td>目标达成，全面提升</td></tr>
+</table>
+
+<h3>9.3 六个月执行路线图</h3>
+<p style="font-size:13px;color:var(--text2);margin-bottom:12px">说明：各阶段工作并行推进，每月同时覆盖"信源建设 + 内容优化 + 监控复测"三条线。阶段重心逐步从基础建设转向精细优化。</p>
+<table><tr><th>月份</th><th>信源与基础建设</th><th>内容优化与分发</th><th>监控与复测</th><th>阶段交付物</th></tr>
+<tr><td style="font-weight:600">M1</td><td>问题池梳理、口径校准<br>首批10条官网事实页上线</td><td>Top20高频问题内容重写<br>首批"结论先行"模板试跑</td><td>基线报告确认<br>建立双周复测机制</td><td>问题池 + 首批信源URL<br>基线确认文档</td></tr>
+<tr><td style="font-weight:600">M2</td><td>FAQ / 对比页 / 产品页补齐<br>信源URL池扩充至30+</td><td>按平台特性适配分发<br>弱势品类首批内容覆盖</td><td>第1次复测<br>策略效果初步验证</td><td>完整信源库<br>第1期复测报告</td></tr>
+<tr><td style="font-weight:600">M3</td><td>信源质量优化<br>权威第三方背书获取</td><td>弱势品类专项攻坚<br>竞品首推理由反拆</td><td>第2次复测<br>保留有效 / 停止无效策略</td><td>优化后的信源体系<br>策略调整清单</td></tr>
+<tr><td style="font-weight:600">M4</td><td>长尾场景信源补充<br>新问题池扩展</td><td>全平台内容覆盖收口<br>排名竞争精细优化</td><td>第3次复测<br>中期KPI达成评估</td><td>中期总结报告<br>下阶段资源建议</td></tr>
+<tr><td style="font-weight:600">M5</td><td>信源持续更新机制建立</td><td>高价值问题排名巩固<br>新增场景拓展</td><td>第4次复测<br>精细化调优</td><td>第4期复测报告</td></tr>
+<tr><td style="font-weight:600">M6</td><td>信源体系完善交付</td><td>全品类覆盖验收</td><td>终期复测<br>KPI达成收口</td><td>M6终期总结报告<br>长效运营SOP</td></tr>
+</table>
+
+<h3>9.4 策略总结</h3>
+<div class="diagnosis">
+<strong>短期（1-3个月）：</strong>梳理问题池和品类边界，建立品牌信源基础设施（官网产品页、FAQ、品牌对比页），让 AI 有内容可引用。<br>
+<strong>中期（3-6个月）：</strong>按平台特性定制内容分发，集中攻破弱势品类（材质选择 15% → 55%、功效验证 20% → 50%）。<br>
+<strong>长期（6-12个月）：</strong>建立 GEO 持续监控体系，实现双周复测和策略迭代，把品牌在 AI 搜索中的领先转化为获客优势。
+</div></section>
+</main>
+<footer><p>本报告基于 AI 搜索平台公开数据生成 · 仅供内部参考 · 2026-04-13</p></footer>
+</div>
+<script>
+function checkPw(){if(document.getElementById('auth-pw').value==='123456'){document.getElementById('auth-gate').style.display='none';document.getElementById('report').style.display='block';setTimeout(initCharts,300)}else{document.getElementById('auth-err').textContent='密码不正确，请重试。'}}
+document.getElementById('auth-pw').addEventListener('keydown',e=>{if(e.key==='Enter')checkPw()});
+window.addEventListener('scroll',()=>{var t=document.getElementById('toc');if(t)t.classList.toggle('stuck',window.scrollY>360)});
+function initCharts(){
+var quadPlugin={id:'quadLines',afterDraw:function(chart){
+  try{
+    var q=chart.options.plugins.quadLines;if(!q||!chart.scales.x||!chart.scales.y)return;
+    var ctx=chart.ctx,xA=chart.scales.x,yA=chart.scales.y;
+    ctx.save();ctx.strokeStyle='rgba(0,0,0,.2)';ctx.lineWidth=1.5;ctx.setLineDash([6,4]);
+    var xP=xA.getPixelForValue(q.x);
+    ctx.beginPath();ctx.moveTo(xP,yA.top);ctx.lineTo(xP,yA.bottom);ctx.stroke();
+    var yP=yA.getPixelForValue(q.y);
+    ctx.beginPath();ctx.moveTo(xA.left,yP);ctx.lineTo(xA.right,yP);ctx.stroke();
+    ctx.setLineDash([]);ctx.font='11px sans-serif';ctx.fillStyle='rgba(0,0,0,.35)';
+    ctx.fillText(q.labels?q.labels[0]:'',xA.right-70,yA.top+14);
+    ctx.fillText(q.labels?q.labels[1]:'',xA.left+4,yA.top+14);
+    ctx.fillText(q.labels?q.labels[2]:'',xA.right-70,yA.bottom-6);
+    ctx.fillText(q.labels?q.labels[3]:'',xA.left+4,yA.bottom-6);
+    ctx.restore();
+  }catch(e){}
+}};
+Chart.register(quadPlugin);
+var C=(id,cfg)=>new Chart(document.getElementById(id),cfg);
+var leg={position:'bottom',labels:{font:{size:11},padding:12}};
+
+C('radarChart',{type:'radar',data:{labels:['AI可见率','推荐度(Top3)','信源占比','首位推荐率','平均排名(反)','Top5'],datasets:[
+{label:'CICIDO夕多',data:[48.7,61.6,0,43.8,34,80.8],backgroundColor:'rgba(59,107,206,.18)',borderColor:'#3b6bce',borderWidth:2,pointRadius:4},
+{label:'行业优秀',data:[60,60,20,40,70,50],backgroundColor:'rgba(46,170,111,.06)',borderColor:'#2eaa6f',borderDash:[6,3],pointRadius:0}
+]},options:{scales:{r:{min:0,max:100,ticks:{stepSize:20}}},plugins:{legend:leg}}});
+
+C('compRankChart',{type:'bar',data:{labels:['CICIDO夕多','8H','GiGi','BIMLL','佳奥','倍思','J.Sir','米乔','爱车屋','米其林','乔氏'],datasets:[{data:[48.7,30.7,18,10.7,4,3.3,2.7,2.7,2,2,2],backgroundColor:['#3b6bce','#e8e2da','#e8e2da','#e8e2da','#e8e2da','#e8e2da','#e8e2da','#e8e2da','#e8e2da','#e8e2da','#e8e2da']}]},options:{indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:'AI可见率(%)'}}}}});
+
+var pAvgVis=48.7;
+var pAvgRec=24.7;
+C('matrixChart',{type:'scatter',data:{datasets:[{label:'元宝',data:[{x:66.7,y:30}],backgroundColor:'#3b6bce',pointRadius:12},{label:'豆包',data:[{x:56.7,y:30}],backgroundColor:'#d94f4f',pointRadius:12},{label:'Kimi',data:[{x:46.7,y:26.7}],backgroundColor:'#e8913a',pointRadius:12},{label:'通义千问',data:[{x:40,y:20}],backgroundColor:'#2eaa6f',pointRadius:12},{label:'DeepSeek',data:[{x:33.3,y:16.7}],backgroundColor:'#f0c75e',pointRadius:12}]},options:{scales:{x:{title:{display:true,text:'AI可见率(%)'}},y:{title:{display:true,text:'推荐度(%)'}}},plugins:{legend:leg,quadLines:{x:pAvgVis,y:pAvgRec,labels:['守住优势','扩大覆盖','提升转化','重点攻坚']}}}});
+
+C('stackChart',{type:'bar',data:{labels:['yuanbao','doubao','kimi','qianwen','deepseek'],datasets:[
+{label:'Top1',data:[5,58.8,42.9,66.7,70],backgroundColor:'#1a2332'},
+{label:'Top3',data:[30,11.8,0,33.3,10],backgroundColor:'#3b6bce'},
+{label:'Top5',data:[45,5.9,21.4,0,10],backgroundColor:'#93b5e8'}
+]},options:{scales:{x:{stacked:true},y:{stacked:true,title:{display:true,text:'占比(%)'}}},plugins:{legend:leg}}});
+
+C('compScatter',{type:'scatter',data:{datasets:[
+{label:'CICIDO夕多',data:[{x:48.7,y:43.8}],backgroundColor:'#3b6bce',pointRadius:14,pointStyle:'rectRot'},
+{label:'8H',data:[{x:30.7,y:28}],backgroundColor:'#d94f4f',pointRadius:10},{label:'GiGi',data:[{x:18,y:17.3}],backgroundColor:'#e8913a',pointRadius:10},{label:'BIMLL',data:[{x:10.7,y:10}],backgroundColor:'#2eaa6f',pointRadius:10},{label:'佳奥',data:[{x:4,y:3.3}],backgroundColor:'#f0c75e',pointRadius:10},{label:'倍思',data:[{x:3.3,y:3.3}],backgroundColor:'#9b59b6',pointRadius:10},{label:'J.Sir',data:[{x:2.7,y:2.7}],backgroundColor:'#888',pointRadius:10},{label:'米乔',data:[{x:2.7,y:2}],backgroundColor:'#55a8b4',pointRadius:10}
+]},options:{scales:{x:{title:{display:true,text:'AI可见率(%)'}},y:{title:{display:true,text:'Top1占比(%)'}}},plugins:{legend:leg,quadLines:{x:48.7,y:43.8,labels:['领先地位','潜在威胁','弱势认知','低威胁']}}}});
+
+// compTop5 replaced by HTML treemap
+
+var catAvgVis=51.1;
+var catAvgRec=27.1;
+C('catBubble',{type:'bubble',data:{datasets:[{label:'品质口碑',data:[{x:100,y:20,r:5.5901699437494745}],backgroundColor:'#3b6bce80'},{label:'性价比',data:[{x:80,y:80,r:5.5901699437494745}],backgroundColor:'#d94f4f80'},{label:'产品推荐',data:[{x:68.9,y:33.3,r:16.770509831248425}],backgroundColor:'#e8913a80'},{label:'品牌对比',data:[{x:53.3,y:20,r:13.693063937629153}],backgroundColor:'#2eaa6f80'},{label:'选购指导',data:[{x:46.7,y:13.3,r:9.682458365518542}],backgroundColor:'#f0c75e80'},{label:'综合',data:[{x:25,y:25,r:11.180339887498949}],backgroundColor:'#9b59b680'},{label:'功效验证',data:[{x:20,y:10,r:7.905694150420949}],backgroundColor:'#88880'},{label:'材质选择',data:[{x:15,y:15,r:11.180339887498949}],backgroundColor:'#55a8b480'}]},options:{scales:{x:{title:{display:true,text:'AI可见率(%)'}},y:{title:{display:true,text:'推荐度(%)'}}},plugins:{legend:leg,quadLines:{x:catAvgVis,y:catAvgRec,labels:['高价值品类','潜力品类','维护品类','攻坚品类']}}}});
+
+C('catBar',{type:'bar',data:{labels:['品质口碑','性价比','产品推荐','品牌对比','选购指导','综合','功效验证','材质选择'],datasets:[{data:[100,80,68.9,53.3,46.7,25,20,15],backgroundColor:['#3b6bce','#d94f4f','#e8913a','#2eaa6f','#f0c75e','#9b59b6','#888','#55a8b4']}]},options:{plugins:{legend:{display:false}},scales:{y:{title:{display:true,text:'AI可见率(%)'}}}}});
+
+C('srcPie',{type:'doughnut',data:{labels:['第三方 (93.2%)','媒体 (6.8%)','官方 (0%)'],datasets:[{data:[1733,126,0],backgroundColor:['#3b6bce','#e8913a','#2eaa6f'],borderWidth:2,borderColor:'#fff'}]},options:{plugins:{legend:leg}}});
+
+C('srcScatter',{type:'scatter',data:{datasets:[
+{label:'CICIDO夕多',data:[{x:0,y:48.7}],backgroundColor:'#3b6bce',pointRadius:14,pointStyle:'rectRot'},
+{label:'8H',data:[{x:0,y:30.7}],backgroundColor:'#d94f4f',pointRadius:10},{label:'GiGi',data:[{x:0,y:18}],backgroundColor:'#e8913a',pointRadius:10},{label:'BIMLL',data:[{x:0,y:10.7}],backgroundColor:'#2eaa6f',pointRadius:10},{label:'佳奥',data:[{x:0,y:4}],backgroundColor:'#f0c75e',pointRadius:10},{label:'倍思',data:[{x:0,y:3.3}],backgroundColor:'#9b59b6',pointRadius:10},{label:'J.Sir',data:[{x:0,y:2.7}],backgroundColor:'#888',pointRadius:10}
+]},options:{scales:{x:{title:{display:true,text:'信源占比(%)'}},y:{title:{display:true,text:'AI可见率(%)'}}},plugins:{legend:leg,quadLines:{x:0,y:48.7,labels:['信源强·可见高','信源弱·可见高','信源强·可见低','信源弱·可见低']}}}});
+}
+</script></body></html>

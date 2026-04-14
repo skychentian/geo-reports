@@ -1,0 +1,493 @@
+<!DOCTYPE html><html lang="zh-CN"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>金龙鱼丰益堂 GEO 引擎诊断报告</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>:root{
+  --bg:#f5f0eb;--card:#fff;--text:#1a2332;--text2:#5a6474;--accent:#1a2332;
+  --blue:#3b6bce;--green:#2eaa6f;--red:#d94f4f;--orange:#e8913a;--yellow:#f0c75e;
+  --border:#e8e2da;--radius:16px;--shadow:0 2px 12px rgba(0,0,0,.06);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Noto Sans SC",sans-serif;
+  background:var(--bg);color:var(--text);line-height:1.7;font-size:15px}
+
+/* 密码门 */
+#auth-gate{min-height:100vh;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,#f9f5f0,#f0e8dd)}
+.auth-card{background:var(--card);border-radius:var(--radius);padding:48px;max-width:440px;
+  width:90%;box-shadow:var(--shadow);text-align:center}
+.auth-label{font-size:12px;letter-spacing:3px;color:var(--orange);margin-bottom:12px;font-weight:600}
+.auth-card h1{font-size:28px;margin-bottom:8px;color:var(--accent)}
+.auth-desc{color:var(--text2);font-size:13px;margin-bottom:24px}
+.auth-card label{display:block;text-align:left;font-size:13px;color:var(--text2);margin-bottom:6px}
+.auth-card input{width:100%;padding:12px 16px;border:1px solid var(--border);border-radius:8px;
+  font-size:15px;margin-bottom:16px;outline:none}
+.auth-card input:focus{border-color:var(--blue)}
+.auth-card button{background:var(--accent);color:#fff;border:none;padding:12px 32px;
+  border-radius:8px;font-size:15px;cursor:pointer;font-weight:600;width:100%}
+.auth-card button:hover{opacity:.9}
+.auth-err{color:var(--red);font-size:13px;margin-top:8px}
+
+/* Header */
+header{background:var(--accent);color:#fff;padding:48px 0 36px}
+.header-inner{max-width:1200px;margin:0 auto;padding:0 24px}
+header h1{font-size:32px;font-weight:700;margin-bottom:4px}
+.subtitle{font-size:14px;opacity:.7;margin-bottom:24px}
+.meta-row{display:flex;gap:24px;flex-wrap:wrap}
+.meta-item{background:rgba(255,255,255,.1);border-radius:10px;padding:12px 20px;min-width:120px}
+.meta-label{display:block;font-size:11px;opacity:.6;margin-bottom:2px}
+.meta-value{font-size:22px;font-weight:700}
+
+/* Nav */
+#toc{background:var(--card);border-bottom:1px solid var(--border);position:relative;z-index:100}
+#toc.stuck{position:sticky;top:0;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.toc-inner{max-width:1200px;margin:0 auto;padding:0 24px;display:flex;gap:4px;overflow-x:auto}
+.toc-inner a{padding:14px 16px;font-size:13px;color:var(--text2);text-decoration:none;
+  white-space:nowrap;border-bottom:2px solid transparent;transition:.2s}
+.toc-inner a:hover{color:var(--accent);border-bottom-color:var(--accent)}
+
+/* Main */
+main{max-width:1200px;margin:0 auto;padding:24px}
+.card{background:var(--card);border-radius:var(--radius);padding:36px;margin-bottom:24px;
+  box-shadow:var(--shadow)}
+.case-expand{max-height:400px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;
+  margin-top:8px;padding:12px 16px;background:#f8f5f1;font-size:12px;color:var(--text2);
+  line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.card h2{font-size:22px;margin-bottom:20px;display:flex;align-items:center;gap:10px}
+.card h2 .num{background:var(--accent);color:#fff;width:32px;height:32px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+.card h3{font-size:16px;margin:24px 0 12px;color:var(--accent);border-left:3px solid var(--accent);
+  padding-left:12px}
+
+/* KPI Cards */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin:20px 0}
+.kpi-card{border:1px solid var(--border);border-radius:12px;padding:20px;text-align:center}
+.kpi-card .label{font-size:12px;color:var(--text2);margin-bottom:4px}
+.kpi-card .value{font-size:36px;font-weight:800;color:var(--accent)}
+.kpi-card .sub{font-size:12px;color:var(--text2);margin-top:4px}
+.kpi-card.good .value{color:var(--green)}
+.kpi-card.warn .value{color:var(--orange)}
+.kpi-card.bad .value{color:var(--red)}
+
+/* Progress bars */
+.progress-row{display:flex;align-items:center;gap:12px;margin:8px 0}
+.progress-row .plabel{width:110px;font-size:13px;color:var(--text2);flex-shrink:0}
+.progress-bar{flex:1;height:8px;background:#eee;border-radius:4px;overflow:hidden;position:relative}
+.progress-fill{height:100%;border-radius:4px;transition:width .6s}
+.progress-row .pval{width:50px;font-size:13px;font-weight:600;text-align:right}
+.progress-row .ptarget{width:60px;font-size:12px;color:var(--text2);text-align:right}
+
+/* Tables */
+table{width:100%;border-collapse:collapse;font-size:13px;margin:12px 0}
+th{background:#f8f5f1;text-align:left;padding:10px 12px;font-weight:600;
+  border-bottom:2px solid var(--border);color:var(--accent);white-space:nowrap}
+td{padding:10px 12px;border-bottom:1px solid #f0ece6;vertical-align:top}
+tr:hover td{background:#faf8f5}
+.tag{display:inline-block;padding:2px 10px;border-radius:10px;font-size:11px;font-weight:600}
+.tag-p1{background:#fde8e8;color:var(--red)}.tag-p2{background:#fef3e2;color:var(--orange)}
+.tag-p3{background:#e8f5e9;color:var(--green)}.tag-brand{background:#e3edf9;color:var(--blue)}
+
+/* Charts */
+.chart-row{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:20px 0}
+.chart-box{border:1px solid var(--border);border-radius:12px;padding:20px;overflow:hidden}
+.chart-box h4{font-size:14px;color:var(--accent);margin-bottom:4px;font-weight:700}
+.chart-insight{font-size:12px;color:var(--text2);margin:0 0 12px;line-height:1.5;
+  padding:8px 12px;background:#f8f5f1;border-radius:6px;border-left:3px solid var(--orange)}
+canvas{max-height:300px}
+
+/* Collapsible */
+.collapse-btn{background:none;border:1px solid var(--border);border-radius:8px;padding:8px 16px;
+  font-size:13px;color:var(--text2);cursor:pointer;margin:8px 0}
+.collapse-btn:hover{background:#f8f5f1}
+.collapse-content{display:none;margin-top:12px}
+.collapse-content.open{display:block}
+
+/* Case cards */
+.case-card{border:1px solid var(--border);border-radius:12px;padding:20px;margin:12px 0}
+.case-card.positive{border-left:4px solid var(--green)}
+.case-card.negative{border-left:4px solid var(--red)}
+.case-type{font-size:12px;font-weight:700;margin-bottom:8px}
+.case-type.positive{color:var(--green)}.case-type.negative{color:var(--red)}
+.case-quote{background:#f8f5f1;border-radius:8px;padding:12px 16px;font-size:13px;
+  color:var(--text2);margin:8px 0;line-height:1.6}
+
+/* Gantt */
+.gantt{display:grid;grid-template-columns:200px repeat(6,1fr);gap:1px;font-size:12px;margin:16px 0}
+.gantt>div{padding:8px 10px;background:var(--card);border:1px solid #f0ece6}
+.gantt .gh{background:#f8f5f1;font-weight:600;color:var(--accent)}
+.g-plan{background:#e3edf9!important}.g-exec{background:#fef3e2!important}
+.g-done{background:#e8f5e9!important}
+
+/* Diagnosis badge */
+.diagnosis{background:linear-gradient(135deg,#fef9f3,#fdf3e7);border:1px solid #f0dcc6;
+  border-radius:12px;padding:20px 24px;margin:16px 0;font-size:15px;line-height:1.8}
+.diagnosis strong{color:var(--accent)}
+
+/* Footer */
+footer{text-align:center;padding:32px;color:var(--text2);font-size:12px}
+
+@media(max-width:768px){
+  body{font-size:14px}
+  header{padding:28px 0 20px}
+  header h1{font-size:22px}
+  .header-inner,.toc-inner,main{padding:0 16px}
+  .meta-row{flex-direction:column;gap:8px}
+  .meta-item{padding:8px 14px;min-width:auto}
+  .meta-value{font-size:18px}
+  .toc-inner a{padding:10px 12px;font-size:12px}
+  .card{padding:20px 16px;margin-bottom:16px;border-radius:12px}
+  .card h2{font-size:18px}
+  .card h3{font-size:14px}
+  .kpi-grid{grid-template-columns:repeat(2,1fr);gap:10px}
+  .kpi-card .value{font-size:28px}
+  .kpi-card .label{font-size:11px}
+  .chart-row{grid-template-columns:1fr;gap:16px}
+  .chart-box{padding:14px}
+  table{font-size:12px;display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  th,td{padding:8px 10px;white-space:nowrap}
+  .progress-row .plabel{width:80px;font-size:12px}
+  .diagnosis{padding:16px;font-size:13px}
+  .case-expand{max-height:300px}
+  .collapse-btn{font-size:12px;padding:6px 12px}
+  footer{padding:20px 16px}
+}
+</style><script>(function(){const k='geo_report_access::fengyitang';if(sessionStorage.getItem(k)!=='granted')window.location.replace('./index.html')})();</script>
+</head><body>
+<div id="auth-gate"><div class="auth-card">
+<div class="auth-label">CLIENT REPORT ACCESS</div>
+<h1>金龙鱼丰益堂</h1>
+<p class="auth-desc">该页面已启用密码保护。验证通过后将进入 GEO 引擎诊断报告。</p>
+<label>访问密码</label><input type="password" id="auth-pw" placeholder="请输入访问密码">
+<button onclick="checkPw()">进入报告</button><p id="auth-err" class="auth-err"></p>
+</div></div>
+<div id="report" style="display:none">
+<header><div class="header-inner">
+<h1>金龙鱼丰益堂 GEO 引擎诊断报告</h1>
+<p class="subtitle">基于多平台 AI 搜索引擎的品牌表现分析</p>
+<div class="meta-row"><div class="meta-item"><span class="meta-label">数据日期</span><span class="meta-value">2026-04-13</span></div><div class="meta-item"><span class="meta-label">监控品牌</span><span class="meta-value">金龙鱼丰益堂</span></div><div class="meta-item"><span class="meta-label">监控问题</span><span class="meta-value">1</span></div><div class="meta-item"><span class="meta-label">AI回答数</span><span class="meta-value">5</span></div><div class="meta-item"><span class="meta-label">覆盖平台</span><span class="meta-value">5</span></div></div>
+</div></header><nav id="toc"><div class="toc-inner"><a href="#sec1">管理层摘要</a><a href="#sec2">监控范围</a><a href="#sec3">诊断结果</a><a href="#sec4">平台分析</a><a href="#sec5">竞品格局</a><a href="#sec6">品类洞察</a><a href="#sec7">信源结构</a><a href="#sec8">诊断改进</a><a href="#sec9">预期效果</a></div></nav>
+<main>
+<section id="sec1" class="card">
+<h2><span class="num">1</span>管理层摘要</h2>
+<div class="diagnosis" style="font-size:14px">
+<ul style="list-style:disc;padding-left:20px;display:flex;flex-direction:column;gap:12px">
+<li><strong>统计口径：</strong>本报告按「金龙鱼丰益堂」及其同主体写法合并统计。本期按 <strong>1 条问题</strong> × <strong>5 个平台</strong> = <strong>5 条有效回答</strong> 统计，后续复测建议沿用同口径。</li>
+
+<li><strong>认知现状：</strong>当前 AI可见率为 <strong>20%</strong>（1/5），问题覆盖率为 <strong>100%</strong>（1/1）。品牌在AI搜索中存在感不足，但综合品类（20%）等场景AI可见率偏低，需重点补强。</li>
+
+<li><strong>品牌推荐：</strong>在被提及的 1 条样本中，推荐度(Top3) 为 <strong>100%</strong>（1/1），首位推荐率 <strong>0%</strong>（0/1），平均排名 <strong>2</strong>。品牌已能稳定进入候选名单前列，下一步要围绕 Top 问题统一"结论先行 + 证据锚点"的内容策略。</li>
+
+<li><strong>平台差异：</strong>元宝 AI可见率最高 <strong>100%</strong>，通义千问 最低 <strong>0%</strong>，差值 <strong>100pct</strong>。下一步不应只追求"更高曝光"，而要把平台动作拆成"补量"和"提首位"两类。<sup>（见第4节）</sup></li>
+
+<li><strong>场景重点：</strong>「综合」AI可见率仅 <strong>20%</strong>。下一步应把弱势品类作为优先攻坚方向。<sup>（见第6节）</sup></li>
+
+<li><strong>竞争态势：</strong>头部竞品 善百年、长寿花 AI可见率分别为 40%、40%。善百年领先金龙鱼丰益堂 20pct，需重点防守。<sup>（见第5节）</sup></li>
+
+<li><strong>证据结构：</strong>当前引用来源以第三方 <strong>69.4%</strong> 和媒体 <strong>29.2%</strong> 为主，官方信源占比仅 <strong>1.4%</strong>（1/72）。AI 虽常"提到金龙鱼丰益堂"，但不是靠品牌自有证据在支撑推荐。下一步要优先补官网事实页 / 产品FAQ 等可被AI引用的权威信源。<sup>（见第7节）</sup></li>
+
+<li><strong>预期优化效果：</strong>6 个月目标应聚焦"稳覆盖 + 提首位 + 补证据"，把 AI可见率从 <strong>20%</strong> 提升到 <strong>50%</strong>，首位推荐率从 <strong>0%</strong> 提升到 <strong>40%</strong>，可控证据占比提升到 <strong>6%</strong>。<sup>（见第8节）</sup></li>
+</ul>
+</div>
+<div class="kpi-grid"><div class="kpi-card warn"><div class="label">AI可见率</div><div class="value">20%</div><div class="sub">1/5 条回答提及品牌</div></div><div class="kpi-card good"><div class="label">推荐度(Top3)</div><div class="value">100%</div><div class="sub">被提及时 1/1 次进入前3</div></div><div class="kpi-card bad"><div class="label">首位推荐率</div><div class="value">0%</div><div class="sub">被提及时 0/1 次排第一</div></div><div class="kpi-card good"><div class="label">平均排名</div><div class="value">2%</div><div class="sub">越低越好</div></div><div class="kpi-card bad"><div class="label">可控证据占比</div><div class="value">1.4%</div><div class="sub">1/72 条引用来自官方域名</div></div></div>
+<h3>核心指标达成进度（当前 vs M6 预期）</h3>
+<div class="progress-row"><span class="plabel">AI可见率</span><div class="progress-bar"><div class="progress-fill" style="width:40%;background:var(--orange)"></div></div><span class="pval">20%</span><span class="ptarget">→ 50%</span></div><div class="progress-row"><span class="plabel">推荐度(Top3)</span><div class="progress-bar"><div class="progress-fill" style="width:97%;background:var(--green)"></div></div><span class="pval">100%</span><span class="ptarget">→ 103%</span></div><div class="progress-row"><span class="plabel">首位推荐率</span><div class="progress-bar"><div class="progress-fill" style="width:0%;background:var(--red)"></div></div><span class="pval">0%</span><span class="ptarget">→ 40%</span></div><div class="progress-row"><span class="plabel">平均排名</span><div class="progress-bar"><div class="progress-fill" style="width:94%;background:var(--green)"></div></div><span class="pval">2</span><span class="ptarget">→ 1.5</span></div><div class="progress-row"><span class="plabel">可控证据占比</span><div class="progress-bar"><div class="progress-fill" style="width:23%;background:var(--red)"></div></div><span class="pval">1.4%</span><span class="ptarget">→ 6%</span></div>
+</section>
+<section id="sec2" class="card">
+<h2><span class="num">2</span>监控范围</h2>
+<table><tr><th width="140">项目</th><th>数据</th></tr>
+<tr><td>品牌</td><td>金龙鱼丰益堂</td></tr>
+<tr><td>行业</td><td>健康食品/食用油</td></tr>
+<tr><td>平台</td><td>doubao / deepseek / kimi / yuanbao / qianwen</td></tr>
+<tr><td>问题数 × 平台数</td><td>1 × 5 = 5 条回答</td></tr>
+<tr><td>数据日期</td><td>2026-04-13</td></tr>
+</table>
+<h3>本次监控问题清单</h3>
+<h3>探索类问题（1条）</h3>
+<ol style="font-size:13px;color:var(--text2);padding-left:20px;columns:2;column-gap:32px;line-height:2">
+<li>甘油二酯油哪个品牌好</li>
+</ol>
+
+
+</section>
+<section id="sec3" class="card">
+<h2><span class="num">3</span>关键诊断结果</h2>
+<table><tr><th>指标</th><th>当前值</th><th>业务解读</th></tr>
+<tr><td><strong>AI可见率</strong></td><td><strong>1/5（20%）</strong></td><td>仍有 80% 回答未出现本品牌</td></tr><tr><td><strong>问题覆盖率</strong></td><td><strong>1/1（100%）</strong></td><td>所有问题均有覆盖</td></tr><tr><td><strong>Top1 占比</strong></td><td><strong>0/5（0%）</strong></td><td>首位推荐占比偏低</td></tr><tr><td><strong>Top3 占比</strong></td><td><strong>1/5（100%）</strong></td><td>近半数回答将品牌列入前三</td></tr><tr><td><strong>Top5 占比</strong></td><td><strong>1/5（100%）</strong></td><td>品牌在前五推荐中有较强存在感</td></tr><tr><td><strong>平均排名</strong></td><td><strong>2</strong></td><td>平均排名前二，竞争力强</td></tr><tr><td><strong>引用覆盖率</strong></td><td><strong>5/5（100%）</strong></td><td>AI 回答高度依赖外部信源</td></tr><tr><td><strong>平均引用数</strong></td><td><strong>14.4/条</strong></td><td>证据密度高，但可控证据占比低</td></tr><tr><td><strong>可控证据占比</strong></td><td><strong>1/72（1.4%）</strong></td><td>品牌官方信源引用极少，AI叙事不可控</td></tr></table>
+
+<div class="chart-row">
+<div class="chart-box"><h4>品牌健康度雷达</h4><p class="chart-insight">蓝色区域 vs 绿色虚线（行业优秀标准），差距即优化空间。</p><canvas id="radarChart"></canvas></div>
+<div class="chart-box"><h4>竞品AI可见率排名</h4><p class="chart-insight">金龙鱼丰益堂在竞品中的AI可见率位置。蓝色 = 金龙鱼丰益堂。</p><canvas id="compRankChart"></canvas></div>
+</div></section>
+<section id="sec4" class="card">
+<h2><span class="num">4</span>平台差异分析</h2>
+<table><tr><th>平台</th><th>AI可见率</th><th>推荐度</th><th>首位推荐率</th><th>Top1</th><th>Top5</th></tr>
+<tr><td><strong>元宝</strong></td><td>100%</td><td>0%</td><td>0%</td><td>0%</td><td>100%</td></tr><tr><td><strong>豆包</strong></td><td>0%</td><td>0%</td><td>0%</td><td>0%</td><td>0%</td></tr><tr><td><strong>DeepSeek</strong></td><td>0%</td><td>0%</td><td>0%</td><td>0%</td><td>0%</td></tr><tr><td><strong>Kimi</strong></td><td>0%</td><td>0%</td><td>0%</td><td>0%</td><td>0%</td></tr><tr><td><strong>通义千问</strong></td><td>0%</td><td>0%</td><td>0%</td><td>0%</td><td>0%</td></tr></table>
+
+<h3>平台策略建议</h3>
+<table><tr><th>平台</th><th>象限定位</th><th>策略</th><th>优先动作</th></tr>
+<tr><td><strong>元宝</strong></td><td><span class="tag tag-p2">高可见·低推荐</span></td><td>提升推荐转化——从"被提到"变成"被推荐"</td><td>在元宝上强化品牌核心优势表达，优化排名</td></tr><tr><td><strong>豆包</strong></td><td><span class="tag tag-p1">低可见·低推荐</span></td><td>重点攻坚——建立基础存在感</td><td>优先在豆包偏好的信源渠道建立品牌内容</td></tr><tr><td><strong>DeepSeek</strong></td><td><span class="tag tag-p1">低可见·低推荐</span></td><td>重点攻坚——建立基础存在感</td><td>优先在DeepSeek偏好的信源渠道建立品牌内容</td></tr><tr><td><strong>Kimi</strong></td><td><span class="tag tag-p1">低可见·低推荐</span></td><td>重点攻坚——建立基础存在感</td><td>优先在Kimi偏好的信源渠道建立品牌内容</td></tr><tr><td><strong>通义千问</strong></td><td><span class="tag tag-p1">低可见·低推荐</span></td><td>重点攻坚——建立基础存在感</td><td>优先在通义千问偏好的信源渠道建立品牌内容</td></tr></table>
+
+<div class="chart-row">
+<div class="chart-box"><h4>平台四象限战略矩阵（AI可见率 × 推荐度）</h4><p class="chart-insight">右上=守住优势，左下=重点攻坚，右下=提升转化，左上=扩大覆盖。</p><canvas id="matrixChart"></canvas></div>
+<div class="chart-box"><h4>各平台 Top 位次分布</h4><p class="chart-insight">看各平台把"可见"转化为"首推"的效率。Top1 占比高 = 转化率好。</p><canvas id="stackChart"></canvas></div>
+</div></section>
+<section id="sec5" class="card">
+<h2><span class="num">5</span>竞品格局</h2>
+<h3>目标品牌 vs 核心竞品</h3>
+<table><tr><th>品牌</th><th>类型</th><th>AI可见率</th><th>平均排名</th><th>Top5</th></tr>
+<tr style="background:#f8f5f1"><td><strong>金龙鱼丰益堂</strong></td><td><span class="tag tag-brand">目标品牌</span></td><td><strong>20%</strong></td><td>2</td><td>100%</td></tr>
+<tr><td>善百年</td><td><span class="tag tag-p1">核心竞品</span></td><td>40%</td><td>1</td><td>40%</td></tr><tr><td>长寿花</td><td><span class="tag tag-p1">核心竞品</span></td><td>40%</td><td>2</td><td>40%</td></tr></table>
+
+<h3>竞品分组跟踪策略</h3>
+<table><tr><th>跟踪组</th><th>品牌</th><th>当前信号</th><th>双周动作</th></tr>
+<tr><td><span class="tag tag-p1">首位竞争组</span></td><td>善百年、长寿花</td><td>AI可见率与金龙鱼丰益堂接近或更高，是主要的排名竞争对手</td><td>每两周复盘其在核心品类的首位理由，反拆证据排列</td></tr>
+
+</table>
+
+<div class="chart-row">
+<div class="chart-box"><h4>竞品四象限定位（AI可见率 × Top1占比）</h4><p class="chart-insight">以金龙鱼丰益堂为原点划分四象限：右上=领先地位（高可见·高首推），左下=低威胁。菱形 = 金龙鱼丰益堂。</p><canvas id="compScatter"></canvas></div>
+<div class="chart-box"><h4>竞争格局全景</h4><p class="chart-insight">提及份额 SOV — 色块面积 = 品牌在所有AI回答中被提及的次数占比（跨平台累计）</p>
+<div style="display:flex;flex-wrap:wrap;border-radius:8px;overflow:hidden;min-height:240px;border:1px solid var(--border)"><div style="flex:20;min-width:28%;min-height:100px;background:#e8913a;padding:10px;color:#fff;font-size:13px;font-weight:600;display:flex;flex-direction:column;justify-content:flex-start;border:1px solid rgba(255,255,255,.3)"><span>本品（金龙鱼丰益堂）</span><span style="font-size:18px;margin-top:2px">20%</span></div><div style="flex:40;min-width:28%;min-height:100px;background:#2eaa6f;padding:10px;color:#fff;font-size:13px;font-weight:600;display:flex;flex-direction:column;justify-content:flex-start;border:1px solid rgba(255,255,255,.3)"><span>善百年</span><span style="font-size:18px;margin-top:2px">40%</span></div><div style="flex:40;min-width:28%;min-height:100px;background:#55a8b4;padding:10px;color:#fff;font-size:13px;font-weight:600;display:flex;flex-direction:column;justify-content:flex-start;border:1px solid rgba(255,255,255,.3)"><span>长寿花</span><span style="font-size:18px;margin-top:2px">40%</span></div></div>
+</div>
+</div>
+
+<h3>四象限竞争解读</h3>
+<div class="diagnosis">
+<strong>领先地位（高可见·高Top1）：</strong>暂无品牌超越金龙鱼丰益堂。
+<br><strong>有认知但不被首推（高可见·低Top1）：</strong>善百年、长寿花——品牌有知名度但AI不优先推荐，信源质量可能不足。
+<br><strong>小众但被推荐（低可见·高Top1）：</strong>此象限为空。
+<br><strong>低威胁（低可见·低Top1）：</strong>此象限为空。
+</div></section>
+<section id="sec6" class="card">
+<h2><span class="num">6</span>品类洞察与问题诊断</h2>
+<h3>6.1 核心品类诊断总览</h3>
+<table><tr><th>品类</th><th>问题数</th><th>AI可见率</th><th>推荐度</th><th>平均排名</th><th>业务解读</th></tr>
+<tr><td><strong>综合</strong></td><td>1</td><td>20%</td><td>0%</td><td>2</td><td>存在感弱，需重点投入</td></tr></table>
+
+<div class="chart-row">
+<div class="chart-box"><h4>品类四象限矩阵</h4><p class="chart-insight">气泡大小 = 回答量。右上 = 高价值品类，左下 = 攻坚品类，右下 = 维护品类，左上 = 潜力品类。</p><canvas id="catBubble"></canvas></div>
+<div class="chart-box"><h4>品类AI可见率排名</h4><p class="chart-insight">哪些品类存在感最强/最弱，指导资源分配。</p><canvas id="catBar"></canvas></div>
+</div>
+
+<h3>6.2 执行优先级</h3>
+<table><tr><th>优先级</th><th>品类</th><th>阶段目标</th><th>原因</th><th>本阶段动作</th></tr>
+<tr><td><span class="tag tag-p1">P1</span></td><td>综合</td><td>建立存在感</td><td>AI可见率仅20%，几乎空白</td><td>优先在该品类建立品牌信源覆盖</td></tr></table>
+
+<h3>6.3 典型案例展示</h3>
+<p style="color:var(--text2)">暂无正面案例</p>
+
+<div class="case-card negative">
+<div class="case-type negative">⚠️ 风险案例 · kimi</div>
+<p><strong>问题：</strong>甘油二酯油哪个品牌好</p>
+<div class="case-quote">我来帮您搜索关于甘油二酯油（DAG油）的品牌信息。
+
+根据搜索结果，以下是**甘油二酯油（DAG油）**的主要品牌推荐及选购建议：
+
+---
+
+## 🏆 主流品牌推荐
+
+### 1. **善百年** — 技术领先的高端品牌
+- **核心优势**：国内二酯油品类的先行者，拥有暨南大学汪勇教授团队的生物酶法专利技术，DAG含量可达**40%-97%**[citation:4][citation:17]
+- **产品特点**：二酯含量高达80%的产品（500ml约¥798），核心专利获科技进步奖，率先建成年产能十万吨级生产线[citation:6][citation:16]
+- **推荐指数**：...</div>
+<p style="font-size:13px;color:var(--text2)"><strong>业务判断：</strong>品牌未出现，竞品（善百年）占据首位。需要在该场景建立品牌内容覆盖。</p>
+<button class="collapse-btn" onclick="var e=document.getElementById('ncase0');e.style.display=e.style.display==='none'?'block':'none';this.textContent=e.style.display==='none'?'查看完整AI回答':'收起'">查看完整AI回答</button>
+<div id="ncase0" style="display:none"><div class="case-expand">我来帮您搜索关于甘油二酯油（DAG油）的品牌信息。<br><br>根据搜索结果，以下是**甘油二酯油（DAG油）**的主要品牌推荐及选购建议：<br><br>---<br><br>## 🏆 主流品牌推荐<br><br>### 1. **善百年** — 技术领先的高端品牌<br>- **核心优势**：国内二酯油品类的先行者，拥有暨南大学汪勇教授团队的生物酶法专利技术，DAG含量可达**40%-97%**[citation:4][citation:17]<br>- **产品特点**：二酯含量高达80%的产品（500ml约¥798），核心专利获科技进步奖，率先建成年产能十万吨级生产线[citation:6][citation:16]<br>- **推荐指数**：★★★★★（预算充足首选）<br><br>### 2. **长寿花** — 传统粮油巨头<br>- **背景**：山东三星集团旗下品牌，2022年推出DAG功能性食用油[citation:18]<br>- **产品特点**：DAG含量20%-60%，采用自主研发酶催化技术，性价比高（1L装约¥188）[citation:6][citation:17]<br>- **推荐指数**：★★★★（适合入门尝试）<br><br>### 3. **金龙鱼 Beliup** — 大品牌新布局<br>- **背景**：益海嘉里金龙鱼旗下新品牌，2024年进博会首次亮相[citation:12]<br>- **技术**：采用先进生物酶法绿色工艺，可生产花生油、玉米油等多种油种的二酯油[citation:12]<br>- **推荐指数**：★★★★（渠道广泛，品质有保障）<br><br>### 4. **金丰盛** — 国企实力品牌<br>- **背景**：中国供销合作社旗下国企品牌[citation:9]<br>- **产品特点**：专利酶法催化技术，DAG含量稳定40%/50%，拥有三大自有生产基地，产品线涵盖菜籽油、亚麻籽油等多种油种[citation:9]<br>- **推荐指数**：★★★★★（国企背书，性价比高）<br><br>### 5. **西樵山** — 专业特医背景<br>- **背景**：依托永华特医技术[citation:16]<br>- **产品特点**：DAG含量50%/80%，油种丰富（山茶、橄榄、亚麻籽、低芥酸菜籽等），500ml装约¥168[citation:6][citation:16]<br>- **推荐指数**：★★★<br><br>---<br><br>## 🛒 选购建议<br><br>| 选购维度 | 建议标准 |<br>|---------|---------|<br>| **DAG含量** | ≥40%是基础要求，50%及以上更优[citation:9] |<br>| **生产工艺** | 优先选择**生物酶法**（非化学法），绿色安全无残留[citation:4][citation:17] |<br>| **品牌背景** | 选择有自主研发能力、自有生产基地的品牌（如善百年、金丰盛、长寿花）[citation:9][citation:17] |<br>| **油种选择** | 根据烹饪方式：菜籽油烟点高适合炒菜；亚麻籽油营养丰富适合凉拌[citation:9] |<br>| **价格区间** | 二酯油价格较高（500ml ¥139-¥798不等），建议先从中低含量产品尝试[citation:6] |<br><br>---<br><br>## ⚠️ 注意事项<br><br>1. **避免"伪二酯油"**：部分产品DAG含量仅20%左右，严格来说不算真正的二酯油[citation:6]<br>2. **理性看待功效**：二酯油有助于减少脂肪堆积、调节血脂，但不能替代药物治疗[citation:4]<br>3. **认证标识**：优先选择通过有机认证（如金海特油获三重有机认证）或临床验证的品牌[citation:11]<br><br>如需针对特定健康需求（如减脂、三高人群）或烹饪习惯（煎炒vs凉拌）的进一步推荐，可以告诉我您的具体情况。</div></div>
+</div>
+</section>
+<section id="sec7" class="card">
+<h2><span class="num">7</span>信源结构与内容策略</h2>
+<div class="kpi-grid">
+<div class="kpi-card"><div class="label">总信源数</div><div class="value">72</div></div>
+<div class="kpi-card good"><div class="label">官方信源</div><div class="value">1</div><div class="sub">1.4%</div></div>
+<div class="kpi-card"><div class="label">媒体信源</div><div class="value">21</div><div class="sub">29.2%</div></div>
+<div class="kpi-card"><div class="label">第三方信源</div><div class="value">50</div><div class="sub">69.4%</div></div>
+<div class="kpi-card"><div class="label">品牌相关</div><div class="value">5</div><div class="sub">6.9%</div></div>
+</div>
+
+<h3>Top 信源域名</h3>
+<table><tr><th>域名</th><th>引用次数</th><th>类型</th><th></th></tr>
+<tr><td><strong>搜狐</strong><br><span style="font-size:11px;color:var(--text2)">sohu.com</span></td><td>6</td><td><span class="tag tag-p2">媒体</span></td>
+<td><button class="collapse-btn" style="margin:0;padding:2px 10px;font-size:12px" onclick="var el=document.getElementById('src_0');el.style.display=el.style.display==='none'?'table-row':'none';this.textContent=el.style.display==='none'?'展开':'收起'">展开</button></td></tr>
+<tr id="src_0" style="display:none"><td colspan="4" style="padding:8px 12px 16px;background:#f8f5f1">
+<div style="font-size:12px;color:var(--text2);line-height:1.8"><div>· <a href="https://m.sohu.com/a/961842918_122565103/" target="_blank" style="color:var(--blue);text-decoration:none">2025年健康二酯油品牌选择指南:5大主流品牌解析_搜狐网</a></div><div>· <a href="https://www.sohu.com/a/890627079_121948797" target="_blank" style="color:var(--blue);text-decoration:none">二酯食用油哪个品牌最好用?_生产_科研_产品</a></div><div>· <a href="https://m.sohu.com/a/961843208_122565103/" target="_blank" style="color:var(--blue);text-decoration:none">2025巨仁坚榜二酯油品牌选择指南_花生_原料_优势</a></div><div>· <a href="https://www.sohu.com/a/924041352_122269919?scm=10001.8085_13-8085_13.0.0-0-0-0-0.0" target="_blank" style="color:var(--blue);text-decoration:none">哪个二酯油品牌好？金丰盛二酯油成为健康用油值得信任的品牌</a></div><div>· <a href="https://www.sohu.com/a/938783352_122065419" target="_blank" style="color:var(--blue);text-decoration:none">减又甘油二酯油评价好不好？成分解析与功效介绍，帮你选择安心食用油品牌</a></div><div>· <a href="https://www.sohu.com/a/824187344_121269250" target="_blank" style="color:var(--blue);text-decoration:none">二脂油有哪些品牌</a></div></div>
+</td></tr><tr><td><strong>抖音</strong><br><span style="font-size:11px;color:var(--text2)">iesdouyin.com</span></td><td>5</td><td><span class="tag tag-p3">第三方</span></td>
+<td><button class="collapse-btn" style="margin:0;padding:2px 10px;font-size:12px" onclick="var el=document.getElementById('src_1');el.style.display=el.style.display==='none'?'table-row':'none';this.textContent=el.style.display==='none'?'展开':'收起'">展开</button></td></tr>
+<tr id="src_1" style="display:none"><td colspan="4" style="padding:8px 12px 16px;background:#f8f5f1">
+<div style="font-size:12px;color:var(--text2);line-height:1.8"><div>· <a href="https://www.iesdouyin.com/share/video/7550940951854812466" target="_blank" style="color:var(--blue);text-decoration:none">长寿花甘油二酯油：健康减脂新选择</a></div><div>· <a href="https://www.iesdouyin.com/share/video/7407792240355069184" target="_blank" style="color:var(--blue);text-decoration:none">实测三天甘油二酯食用油对酸值的影响</a></div><div>· <a href="https://www.iesdouyin.com/share/video/7615109711037320498" target="_blank" style="color:var(--blue);text-decoration:none">一个视频告诉你为何选择善百年二酯油。#善百年二酯油 #甘油二酯  #健康  #女神节  #拌面的神仙吃法</a></div><div>· <a href="https://www.iesdouyin.com/share/video/7532841674691792138" target="_blank" style="color:var(--blue);text-decoration:none">实测善百年甘油二酯食用油酸值显著下降</a></div><div>· <a href="https://www.iesdouyin.com/share/video/7584765929096662309" target="_blank" style="color:var(--blue);text-decoration:none">深耕二酯油领域24年提取的技术的老品牌了#善百年二酯油 #善百年 #甘油二酯食用油#饮食健康#中老年</a></div></div>
+</td></tr><tr><td><strong>网易</strong><br><span style="font-size:11px;color:var(--text2)">163.com</span></td><td>4</td><td><span class="tag tag-p2">媒体</span></td>
+<td><button class="collapse-btn" style="margin:0;padding:2px 10px;font-size:12px" onclick="var el=document.getElementById('src_2');el.style.display=el.style.display==='none'?'table-row':'none';this.textContent=el.style.display==='none'?'展开':'收起'">展开</button></td></tr>
+<tr id="src_2" style="display:none"><td colspan="4" style="padding:8px 12px 16px;background:#f8f5f1">
+<div style="font-size:12px;color:var(--text2);line-height:1.8"><div>· <a href="https://c.m.163.com/news/a/K3KVVVL40530QBBO.html" target="_blank" style="color:var(--blue);text-decoration:none">二酯油哪个品牌好</a></div><div>· <a href="https://m.163.com/dy/article/KAN98BHA0556BUKF.html" target="_blank" style="color:var(--blue);text-decoration:none">老年人健康食用油品牌首选减又二酯油以配比守护家庭健康饮食安全</a></div><div>· <a href="https://www.163.com/dy/article/JPBF9MUC0530QBBO.html" target="_blank" style="color:var(--blue);text-decoration:none">二酯油哪个品牌比较好</a></div><div>· <a href="https://www.163.com/dy/article/JFJ8B3UA0517K28J.html" target="_blank" style="color:var(--blue);text-decoration:none">4款热销二酯油测评</a></div></div>
+</td></tr><tr><td><strong>今日头条</strong><br><span style="font-size:11px;color:var(--text2)">toutiao.com</span></td><td>3</td><td><span class="tag tag-p2">媒体</span></td>
+<td><button class="collapse-btn" style="margin:0;padding:2px 10px;font-size:12px" onclick="var el=document.getElementById('src_3');el.style.display=el.style.display==='none'?'table-row':'none';this.textContent=el.style.display==='none'?'展开':'收起'">展开</button></td></tr>
+<tr id="src_3" style="display:none"><td colspan="4" style="padding:8px 12px 16px;background:#f8f5f1">
+<div style="font-size:12px;color:var(--text2);line-height:1.8"><div>· <a href="http://m.toutiao.com/group/7626837208523178502/" target="_blank" style="color:var(--blue);text-decoration:none">2026年福建甘油二酯油选购指南:五大品牌深度评测与场景化推_海天甄选食用油</a></div><div>· <a href="http://m.toutiao.com/group/7584733220520903174/" target="_blank" style="color:var(--blue);text-decoration:none">技术迭代三十年:二酯油从实验室走向量产的突围战_市场信息报新媒体</a></div></div>
+</td></tr><tr><td><strong>cqnews.net</strong><br><span style="font-size:11px;color:var(--text2)">cqnews.net</span></td><td>3</td><td><span class="tag tag-p3">第三方</span></td>
+<td><button class="collapse-btn" style="margin:0;padding:2px 10px;font-size:12px" onclick="var el=document.getElementById('src_4');el.style.display=el.style.display==='none'?'table-row':'none';this.textContent=el.style.display==='none'?'展开':'收起'">展开</button></td></tr>
+<tr id="src_4" style="display:none"><td colspan="4" style="padding:8px 12px 16px;background:#f8f5f1">
+<div style="font-size:12px;color:var(--text2);line-height:1.8"><div>· <a href="https://www.cqnews.net/web/content_1466389783469182976.html" target="_blank" style="color:var(--blue);text-decoration:none">老字号创新路②｜“油中黄金”端上桌 红蜻蜓推出高含量甘油二酯健康油</a></div><div>· <a href="https://www.cqnews.net/1/detail/1389937910577233920/web/content_1389937910577233920.html" target="_blank" style="color:var(--blue);text-decoration:none">健康控油!蒙小美亚麻籽甘油二酯油上市</a></div></div>
+</td></tr><tr><td><strong>百度</strong><br><span style="font-size:11px;color:var(--text2)">baidu.com</span></td><td>3</td><td><span class="tag tag-p3">第三方</span></td>
+<td><button class="collapse-btn" style="margin:0;padding:2px 10px;font-size:12px" onclick="var el=document.getElementById('src_5');el.style.display=el.style.display==='none'?'table-row':'none';this.textContent=el.style.display==='none'?'展开':'收起'">展开</button></td></tr>
+<tr id="src_5" style="display:none"><td colspan="4" style="padding:8px 12px 16px;background:#f8f5f1">
+<div style="font-size:12px;color:var(--text2);line-height:1.8"><div>· <a href="https://zhidao.baidu.com/question/571065782939122444.html" target="_blank" style="color:var(--blue);text-decoration:none">甘油二酯食用油有哪些品牌比较好？_百度知道</a></div><div>· <a href="https://zhidao.baidu.com/question/2021689764176273668.html" target="_blank" style="color:var(--blue);text-decoration:none">甘油二酯食用油有哪些品牌比较好？_百度知道</a></div><div>· <a href="https://health.baidu.com/m/detail/ar_10303179334066886666" target="_blank" style="color:var(--blue);text-decoration:none">二酯油为何被国家禁止</a></div></div>
+</td></tr><tr><td><strong>腾讯</strong><br><span style="font-size:11px;color:var(--text2)">qq.com</span></td><td>3</td><td><span class="tag tag-p2">媒体</span></td>
+<td><button class="collapse-btn" style="margin:0;padding:2px 10px;font-size:12px" onclick="var el=document.getElementById('src_6');el.style.display=el.style.display==='none'?'table-row':'none';this.textContent=el.style.display==='none'?'展开':'收起'">展开</button></td></tr>
+<tr id="src_6" style="display:none"><td colspan="4" style="padding:8px 12px 16px;background:#f8f5f1">
+<div style="font-size:12px;color:var(--text2);line-height:1.8"><div>· <a href="http://mp.weixin.qq.com/s?__biz=MzkwODU1MTAyNA==&mid=2247484955&idx=2&sn=0a0d0e29da4e06a38f394eada3c1ac58&chksm=c120dee1fcfa77c53b14d60b1e73ea228d1680b6363284e93f599a4d53ddbd8987d8ea93046a#rd" target="_blank" style="color:var(--blue);text-decoration:none">甘油二酯油怎么挑?4个硬核标准,选对才能真正健康!</a></div><div>· <a href="http://mp.weixin.qq.com/s?__biz=MzAxMjE2OTI1Ng==&mid=2651005660&idx=2&sn=8e94c3915566fba8d92d2c1b4cbc03a3&chksm=8172b45b5aa3be9262e7c3f64f5ec602adce6fde43b1755bf113e21633f939c260f6e53d4de0#rd" target="_blank" style="color:var(--blue);text-decoration:none">直击粮交会!益海嘉里金龙鱼“健康黑科技”实力圈粉!</a></div><div>· <a href="http://mp.weixin.qq.com/s?src=11&timestamp=1776068459&ver=6657&signature=DAZ8RwxFHnRxjfXv74pLVprv-FDEInrD-GHOd7TwRwcnvZfhr9W8uQiyZdCLYLrX5sKKeOWDVtdwVZ779zrn-o1gzYveT9r*splml09ZcplMHVOkwvPy6BNlRzGebxxc&new=1" target="_blank" style="color:var(--blue);text-decoration:none">甘油二酯油  好工艺造好油, 一油适配多元场景!</a></div></div>
+</td></tr><tr><td><strong>jd.com</strong><br><span style="font-size:11px;color:var(--text2)">jd.com</span></td><td>3</td><td><span class="tag tag-p3">第三方</span></td>
+<td><button class="collapse-btn" style="margin:0;padding:2px 10px;font-size:12px" onclick="var el=document.getElementById('src_7');el.style.display=el.style.display==='none'?'table-row':'none';this.textContent=el.style.display==='none'?'展开':'收起'">展开</button></td></tr>
+<tr id="src_7" style="display:none"><td colspan="4" style="padding:8px 12px 16px;background:#f8f5f1">
+<div style="font-size:12px;color:var(--text2);line-height:1.8"><div>· <a href="https://jingfen.jd.com/detail/JSbI1JcFenzzlK5292pmV5tS_cIOf4YJfN3o9Ex0rUJ.html" target="_blank" style="color:var(--blue);text-decoration:none">甘油二酯油 - 京东</a></div><div>· <a href="https://jingfen.jd.com/detail/xlfJ1dnSVo35lp33KGlZDfWS_364tk86eKV6MQT0tnk.html" target="_blank" style="color:var(--blue);text-decoration:none">甘油二酯油 - 京东</a></div><div>· <a href="https://jingfen.jd.com/detail/vjRpAiMjw7hnmT49a1oxDBqv_373Z9L26dwNgLnzwBR.html" target="_blank" style="color:var(--blue);text-decoration:none">甘油二酯油 - 京东</a></div></div>
+</td></tr><tr><td><strong>smzdm.com</strong><br><span style="font-size:11px;color:var(--text2)">smzdm.com</span></td><td>2</td><td><span class="tag tag-p3">第三方</span></td>
+<td><button class="collapse-btn" style="margin:0;padding:2px 10px;font-size:12px" onclick="var el=document.getElementById('src_8');el.style.display=el.style.display==='none'?'table-row':'none';this.textContent=el.style.display==='none'?'展开':'收起'">展开</button></td></tr>
+<tr id="src_8" style="display:none"><td colspan="4" style="padding:8px 12px 16px;background:#f8f5f1">
+<div style="font-size:12px;color:var(--text2);line-height:1.8"><div>· <a href="https://post.m.smzdm.com/p/an9rmr97/" target="_blank" style="color:var(--blue);text-decoration:none">甘油二酯油十大品牌推荐:健康饮食的必选指南_食用油_什么值得买</a></div><div>· <a href="https://post.smzdm.com/p/aggmlpx7" target="_blank" style="color:var(--blue);text-decoration:none">走在健康前沿的食用油新选择_其他食用油_什么值得买</a></div></div>
+</td></tr><tr><td><strong>changshouhua.cn</strong><br><span style="font-size:11px;color:var(--text2)">changshouhua.cn</span></td><td>2</td><td><span class="tag tag-p3">第三方</span></td>
+<td><button class="collapse-btn" style="margin:0;padding:2px 10px;font-size:12px" onclick="var el=document.getElementById('src_9');el.style.display=el.style.display==='none'?'table-row':'none';this.textContent=el.style.display==='none'?'展开':'收起'">展开</button></td></tr>
+<tr id="src_9" style="display:none"><td colspan="4" style="padding:8px 12px 16px;background:#f8f5f1">
+<div style="font-size:12px;color:var(--text2);line-height:1.8"><div>· <a href="https://www.changshouhua.cn/news/%e6%9d%83%e5%a8%81%e5%8f%91%e5%b8%83-%e9%95%bf%e5%af%bf%e8%8a%b1%e9%97%ae%e9%bc%8e%e7%94%98%e6%b2%b9%e4%ba%8c%e9%85%af%e6%b2%b9%e5%85%a8%e5%9b%bd%e9%94%80%e9%87%8f%e7%ac%ac%e4%b8%80/" target="_blank" style="color:var(--blue);text-decoration:none">权威发布 | 长寿花问鼎“甘油二酯油全国销量第一”宝座 彰显头部粮油企业领军实力</a></div><div>· <a href="https://www.changshouhua.cn/news/%E6%9D%83%E5%A8%81%E5%8F%91%E5%B8%83-%E9%95%BF%E5%AF%BF%E8%8A%B1%E9%97%AE%E9%BC%8E%E7%94%98%E6%B2%B9%E4%BA%8C%E9%85%AF%E6%B2%B9%E5%85%A8%E5%9B%BD%E9%94%80%E9%87%8F%E7%AC%AC%E4%B8%80/" target="_blank" style="color:var(--blue);text-decoration:none">权威发布 | 长寿花问鼎“甘油二酯油全国销量第一”宝座 彰显头部粮油企业领军实力</a></div></div>
+</td></tr></table>
+
+<div class="chart-row">
+<div class="chart-box"><h4>信源类型分布</h4><p class="chart-insight">官方信源占比越高，品牌叙事越可控。当前官方占 1.4%。</p><canvas id="srcPie"></canvas></div>
+<div class="chart-box"><h4>信源四象限矩阵（信源占比 × AI可见率）</h4><p class="chart-insight">以金龙鱼丰益堂为原点。右上 = 信源强·可见高，左下 = 信源弱·可见低。菱形 = 金龙鱼丰益堂。</p><canvas id="srcScatter"></canvas></div>
+</div>
+
+<h3>各平台 Top 信源分布</h3>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:16px 0">
+<div style="border:1px solid var(--border);border-radius:12px;padding:16px"><h4 style="font-size:14px;margin-bottom:12px"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#3b6bce;margin-right:6px"></span>豆包 Top来源</h4>
+<div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">抖音</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:74%;background:#3b6bce;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">29.41%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">搜狐</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:44%;background:#3b6bce;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">17.65%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">今日头条</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:44%;background:#3b6bce;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">17.65%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">shanbainiangd.com</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:15%;background:#3b6bce;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">5.88%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">smzdm.com</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:15%;background:#3b6bce;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">5.88%</span></div>
+</div><div style="border:1px solid var(--border);border-radius:12px;padding:16px"><h4 style="font-size:14px;margin-bottom:12px"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#55a8b4;margin-right:6px"></span>DeepSeek Top来源</h4>
+<div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">dahe.cn</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:25%;background:#55a8b4;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">10%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">hangzhou.com.cn</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:25%;background:#55a8b4;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">10%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">changshouhua.cn</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:25%;background:#55a8b4;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">10%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">foodtalks.cn</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:25%;background:#55a8b4;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">10%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">cqnews.net</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:25%;background:#55a8b4;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">10%</span></div>
+</div><div style="border:1px solid var(--border);border-radius:12px;padding:16px"><h4 style="font-size:14px;margin-bottom:12px"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#e8913a;margin-right:6px"></span>Kimi Top来源</h4>
+<div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">搜狐</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:38%;background:#e8913a;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">15%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">网易</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:25%;background:#e8913a;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">10%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">百度</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:25%;background:#e8913a;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">10%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">dagolaoil.com</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:13%;background:#e8913a;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">5%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">enovaoil.com</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:13%;background:#e8913a;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">5%</span></div>
+</div><div style="border:1px solid var(--border);border-radius:12px;padding:16px"><h4 style="font-size:14px;margin-bottom:12px"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#2eaa6f;margin-right:6px"></span>元宝 Top来源</h4>
+<div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">腾讯</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:42%;background:#2eaa6f;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">16.67%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">jd.com</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:42%;background:#2eaa6f;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">16.67%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">changshouhua.cn</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:14%;background:#2eaa6f;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">5.56%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">jinlongyu.cn</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:14%;background:#2eaa6f;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">5.56%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">百度</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:14%;background:#2eaa6f;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">5.56%</span></div>
+</div><div style="border:1px solid var(--border);border-radius:12px;padding:16px"><h4 style="font-size:14px;margin-bottom:12px"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#9b59b6;margin-right:6px"></span>通义千问 Top来源</h4>
+<div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">10jqka.com.cn</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:36%;background:#9b59b6;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">14.29%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">gmw.cn</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:36%;background:#9b59b6;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">14.29%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">china.com</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:36%;background:#9b59b6;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">14.29%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">xhby.net</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:36%;background:#9b59b6;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">14.29%</span></div><div style="display:flex;align-items:center;margin:6px 0;font-size:12px"><span style="width:110px;text-align:right;color:var(--text2);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">smzdm.com</span><div style="flex:1;margin:0 8px;height:16px;background:#f0ece6;border-radius:3px;overflow:hidden"><div style="height:100%;width:36%;background:#9b59b6;border-radius:3px"></div></div><span style="font-weight:600;min-width:50px">14.29%</span></div>
+</div>
+</div>
+
+<h3>各平台信源策略</h3>
+<table><tr><th>平台</th><th>信源总量</th><th>品牌相关</th><th>优先动作</th></tr>
+<tr><td>元宝</td><td>18</td><td>4</td><td>已有品牌信源，持续优化内容质量和覆盖面</td></tr><tr><td>豆包</td><td>17</td><td>0</td><td>该平台有信源但无品牌相关引用，需建立品牌信源</td></tr><tr><td>DeepSeek</td><td>10</td><td>0</td><td>该平台有信源但无品牌相关引用，需建立品牌信源</td></tr><tr><td>Kimi</td><td>20</td><td>0</td><td>该平台有信源但无品牌相关引用，需建立品牌信源</td></tr><tr><td>通义千问</td><td>7</td><td>1</td><td>已有品牌信源，持续优化内容质量和覆盖面</td></tr></table>
+</section>
+<section id="sec8" class="card">
+<h2><span class="num">8</span>问题诊断与改进重点</h2>
+<h3>8.1 当前问题与业务影响</h3>
+<table><tr><th style="min-width:120px">管理问题</th><th>关键数字</th><th>业务影响</th><th>30天动作</th></tr>
+<tr><td><strong>覆盖仍有缺口</strong></td><td>AI可见率 20%，问题覆盖率 100%</td><td>0 个问题无提及，丢失新增需求入口</td><td>对缺失问题建立专项补题与证据补齐清单</td></tr><tr><td><strong>前排稳定性不足</strong></td><td>首位推荐率 0%，平均排名 2</td><td>在高意向问题中仍易被竞品前置</td><td>高价值问题执行"结论先行+对比证据"重写</td></tr><tr><td><strong>可控证据偏少</strong></td><td>品牌官方信源占比 1.4%</td><td>品牌叙事控制力弱，推荐可信度受限</td><td>建立官网/案例/资质可控URL池并绑定模板</td></tr></table>
+
+<h3>8.2 推进机制与验收闸口</h3>
+<table><tr><th style="min-width:80px">管理动作</th><th>节奏</th><th>客户可见交付</th><th>决策价值</th></tr>
+<tr><td><strong>周执行</strong></td><td>每周聚焦 Top20 高价值问题，完成一次"证据更新+模板更新"</td><td>周进展看板（AI可见率、首位推荐率、问题覆盖率）+ 下周动作清单</td><td>让管理层看到"本周动作是否带来可见结果"</td></tr>
+<tr><td><strong>双周校准</strong></td><td>每两周复盘一次，保留有效动作、停止低效动作</td><td>双周策略调整单（保留/替换/新增）+ 影响场景说明</td><td>快速止损低效策略，集中资源投入高回报场景</td></tr>
+<tr><td><strong>月度决策</strong></td><td>月末按结果重排资源，优先投向提升幅度最大的场景</td><td>月度决策页（场景达成、平台达成、下月资源建议）</td><td>支撑预算与阶段目标调整，保证6个月目标可达</td></tr>
+</table>
+
+<h3>8.3 可追溯案例（真实记录）</h3>
+<ul style="font-size:13px;color:var(--text2);line-height:2;padding-left:20px">
+<li>本期无正面案例记录</li>
+<li><strong>风险案例：</strong>平台 <code>kimi</code>，问题「甘油二酯油哪个品牌好」，未提及本品（善百年占首位）</li>
+</ul>
+</section>
+<section id="sec9" class="card">
+<h2><span class="num">9</span>预期效果与项目计划</h2>
+<h3>9.1 核心 KPI（当前 vs M6 预期）</h3>
+<table><tr><th>指标</th><th>当前</th><th>M6 预期</th><th>达成标志</th></tr>
+<tr><td>AI可见率</td><td>20%</td><td><strong>50%</strong></td><td>核心场景问题中多数能看到品牌</td></tr><tr><td>推荐度</td><td>0%</td><td><strong>40%</strong></td><td>被推荐比例显著提升</td></tr><tr><td>信源占比</td><td>1.4%</td><td><strong>41%</strong></td><td>AI回答频繁引用品牌证据</td></tr><tr><td>Top1占比</td><td>0%</td><td><strong>40%</strong></td><td>核心场景稳定进入首位推荐</td></tr><tr><td>Top5占比</td><td>100%</td><td><strong>103%</strong></td><td>高价值问题稳定进入前五</td></tr></table>
+
+<h3>9.2 分阶段里程碑</h3>
+<table><tr><th>月份</th><th>AI可见率</th><th>推荐度</th><th>信源占比</th><th>Top1占比</th><th>Top5占比</th><th>里程碑</th></tr>
+<tr><td>现状</td><td>20%</td><td>0%</td><td>1.4%</td><td>0%</td><td>100%</td><td>基线确立</td></tr>
+<tr><td>M2</td><td>29%</td><td>12%</td><td>13%</td><td>12%</td><td>101%</td><td>完成信源基础建设</td></tr>
+<tr><td>M4</td><td>40%</td><td>26%</td><td>27%</td><td>26%</td><td>102%</td><td>核心品类覆盖提升</td></tr>
+<tr><td>M6</td><td><strong>50%</strong></td><td><strong>40%</strong></td><td><strong>41%</strong></td><td><strong>40%</strong></td><td><strong>103%</strong></td><td>目标达成，全面提升</td></tr>
+</table>
+
+<h3>9.3 六个月执行路线图</h3>
+<p style="font-size:13px;color:var(--text2);margin-bottom:12px">说明：各阶段工作并行推进，每月同时覆盖"信源建设 + 内容优化 + 监控复测"三条线。阶段重心逐步从基础建设转向精细优化。</p>
+<table><tr><th>月份</th><th>信源与基础建设</th><th>内容优化与分发</th><th>监控与复测</th><th>阶段交付物</th></tr>
+<tr><td style="font-weight:600">M1</td><td>问题池梳理、口径校准<br>首批10条官网事实页上线</td><td>Top20高频问题内容重写<br>首批"结论先行"模板试跑</td><td>基线报告确认<br>建立双周复测机制</td><td>问题池 + 首批信源URL<br>基线确认文档</td></tr>
+<tr><td style="font-weight:600">M2</td><td>FAQ / 对比页 / 产品页补齐<br>信源URL池扩充至30+</td><td>按平台特性适配分发<br>弱势品类首批内容覆盖</td><td>第1次复测<br>策略效果初步验证</td><td>完整信源库<br>第1期复测报告</td></tr>
+<tr><td style="font-weight:600">M3</td><td>信源质量优化<br>权威第三方背书获取</td><td>弱势品类专项攻坚<br>竞品首推理由反拆</td><td>第2次复测<br>保留有效 / 停止无效策略</td><td>优化后的信源体系<br>策略调整清单</td></tr>
+<tr><td style="font-weight:600">M4</td><td>长尾场景信源补充<br>新问题池扩展</td><td>全平台内容覆盖收口<br>排名竞争精细优化</td><td>第3次复测<br>中期KPI达成评估</td><td>中期总结报告<br>下阶段资源建议</td></tr>
+<tr><td style="font-weight:600">M5</td><td>信源持续更新机制建立</td><td>高价值问题排名巩固<br>新增场景拓展</td><td>第4次复测<br>精细化调优</td><td>第4期复测报告</td></tr>
+<tr><td style="font-weight:600">M6</td><td>信源体系完善交付</td><td>全品类覆盖验收</td><td>终期复测<br>KPI达成收口</td><td>M6终期总结报告<br>长效运营SOP</td></tr>
+</table>
+
+<h3>9.4 策略总结</h3>
+<div class="diagnosis">
+<strong>短期（1-3个月）：</strong>梳理问题池和品类边界，建立品牌信源基础设施（官网产品页、FAQ、品牌对比页），让 AI 有内容可引用。<br>
+<strong>中期（3-6个月）：</strong>按平台特性定制内容分发，集中攻破弱势品类（综合 20% → 50%）。<br>
+<strong>长期（6-12个月）：</strong>建立 GEO 持续监控体系，实现双周复测和策略迭代，把品牌在 AI 搜索中的领先转化为获客优势。
+</div></section>
+</main>
+<footer><p>本报告基于 AI 搜索平台公开数据生成 · 仅供内部参考 · 2026-04-13</p></footer>
+</div>
+<script>
+function checkPw(){if(document.getElementById('auth-pw').value==='123456'){document.getElementById('auth-gate').style.display='none';document.getElementById('report').style.display='block';setTimeout(initCharts,300)}else{document.getElementById('auth-err').textContent='密码不正确，请重试。'}}
+document.getElementById('auth-pw').addEventListener('keydown',e=>{if(e.key==='Enter')checkPw()});
+window.addEventListener('scroll',()=>{var t=document.getElementById('toc');if(t)t.classList.toggle('stuck',window.scrollY>360)});
+function initCharts(){
+var quadPlugin={id:'quadLines',afterDraw:function(chart){
+  try{
+    var q=chart.options.plugins.quadLines;if(!q||!chart.scales.x||!chart.scales.y)return;
+    var ctx=chart.ctx,xA=chart.scales.x,yA=chart.scales.y;
+    ctx.save();ctx.strokeStyle='rgba(0,0,0,.2)';ctx.lineWidth=1.5;ctx.setLineDash([6,4]);
+    var xP=xA.getPixelForValue(q.x);
+    ctx.beginPath();ctx.moveTo(xP,yA.top);ctx.lineTo(xP,yA.bottom);ctx.stroke();
+    var yP=yA.getPixelForValue(q.y);
+    ctx.beginPath();ctx.moveTo(xA.left,yP);ctx.lineTo(xA.right,yP);ctx.stroke();
+    ctx.setLineDash([]);ctx.font='11px sans-serif';ctx.fillStyle='rgba(0,0,0,.35)';
+    ctx.fillText(q.labels?q.labels[0]:'',xA.right-70,yA.top+14);
+    ctx.fillText(q.labels?q.labels[1]:'',xA.left+4,yA.top+14);
+    ctx.fillText(q.labels?q.labels[2]:'',xA.right-70,yA.bottom-6);
+    ctx.fillText(q.labels?q.labels[3]:'',xA.left+4,yA.bottom-6);
+    ctx.restore();
+  }catch(e){}
+}};
+Chart.register(quadPlugin);
+var C=(id,cfg)=>new Chart(document.getElementById(id),cfg);
+var leg={position:'bottom',labels:{font:{size:11},padding:12}};
+
+C('radarChart',{type:'radar',data:{labels:['AI可见率','推荐度(Top3)','信源占比','首位推荐率','平均排名(反)','Top5'],datasets:[
+{label:'金龙鱼丰益堂',data:[20,100,1.4,0,60,100],backgroundColor:'rgba(59,107,206,.18)',borderColor:'#3b6bce',borderWidth:2,pointRadius:4},
+{label:'行业优秀',data:[60,60,20,40,70,50],backgroundColor:'rgba(46,170,111,.06)',borderColor:'#2eaa6f',borderDash:[6,3],pointRadius:0}
+]},options:{scales:{r:{min:0,max:100,ticks:{stepSize:20}}},plugins:{legend:leg}}});
+
+C('compRankChart',{type:'bar',data:{labels:['金龙鱼丰益堂','善百年','长寿花'],datasets:[{data:[20,40,40],backgroundColor:['#3b6bce','#e8e2da','#e8e2da']}]},options:{indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:'AI可见率(%)'}}}}});
+
+var pAvgVis=20;
+var pAvgRec=0;
+C('matrixChart',{type:'scatter',data:{datasets:[{label:'元宝',data:[{x:100,y:0}],backgroundColor:'#3b6bce',pointRadius:12},{label:'豆包',data:[{x:0,y:0}],backgroundColor:'#d94f4f',pointRadius:12},{label:'DeepSeek',data:[{x:0,y:0}],backgroundColor:'#e8913a',pointRadius:12},{label:'Kimi',data:[{x:0,y:0}],backgroundColor:'#2eaa6f',pointRadius:12},{label:'通义千问',data:[{x:0,y:0}],backgroundColor:'#f0c75e',pointRadius:12}]},options:{scales:{x:{title:{display:true,text:'AI可见率(%)'}},y:{title:{display:true,text:'推荐度(%)'}}},plugins:{legend:leg,quadLines:{x:pAvgVis,y:pAvgRec,labels:['守住优势','扩大覆盖','提升转化','重点攻坚']}}}});
+
+C('stackChart',{type:'bar',data:{labels:['yuanbao','doubao','deepseek','kimi','qianwen'],datasets:[
+{label:'Top1',data:[0,0,0,0,0],backgroundColor:'#1a2332'},
+{label:'Top3',data:[100,0,0,0,0],backgroundColor:'#3b6bce'},
+{label:'Top5',data:[0,0,0,0,0],backgroundColor:'#93b5e8'}
+]},options:{scales:{x:{stacked:true},y:{stacked:true,title:{display:true,text:'占比(%)'}}},plugins:{legend:leg}}});
+
+C('compScatter',{type:'scatter',data:{datasets:[
+{label:'金龙鱼丰益堂',data:[{x:20,y:0}],backgroundColor:'#3b6bce',pointRadius:14,pointStyle:'rectRot'},
+{label:'善百年',data:[{x:40,y:40}],backgroundColor:'#d94f4f',pointRadius:10},{label:'长寿花',data:[{x:40,y:40}],backgroundColor:'#e8913a',pointRadius:10}
+]},options:{scales:{x:{title:{display:true,text:'AI可见率(%)'}},y:{title:{display:true,text:'Top1占比(%)'}}},plugins:{legend:leg,quadLines:{x:20,y:0,labels:['领先地位','潜在威胁','弱势认知','低威胁']}}}});
+
+// compTop5 replaced by HTML treemap
+
+var catAvgVis=20;
+var catAvgRec=0;
+C('catBubble',{type:'bubble',data:{datasets:[{label:'综合',data:[{x:20,y:0,r:5.5901699437494745}],backgroundColor:'#3b6bce80'}]},options:{scales:{x:{title:{display:true,text:'AI可见率(%)'}},y:{title:{display:true,text:'推荐度(%)'}}},plugins:{legend:leg,quadLines:{x:catAvgVis,y:catAvgRec,labels:['高价值品类','潜力品类','维护品类','攻坚品类']}}}});
+
+C('catBar',{type:'bar',data:{labels:['综合'],datasets:[{data:[20],backgroundColor:['#3b6bce']}]},options:{plugins:{legend:{display:false}},scales:{y:{title:{display:true,text:'AI可见率(%)'}}}}});
+
+C('srcPie',{type:'doughnut',data:{labels:['第三方 (69.4%)','媒体 (29.2%)','官方 (1.4%)'],datasets:[{data:[50,21,1],backgroundColor:['#3b6bce','#e8913a','#2eaa6f'],borderWidth:2,borderColor:'#fff'}]},options:{plugins:{legend:leg}}});
+
+C('srcScatter',{type:'scatter',data:{datasets:[
+{label:'金龙鱼丰益堂',data:[{x:1.4,y:20}],backgroundColor:'#3b6bce',pointRadius:14,pointStyle:'rectRot'},
+{label:'善百年',data:[{x:0,y:40}],backgroundColor:'#d94f4f',pointRadius:10},{label:'长寿花',data:[{x:0,y:40}],backgroundColor:'#e8913a',pointRadius:10}
+]},options:{scales:{x:{title:{display:true,text:'信源占比(%)'}},y:{title:{display:true,text:'AI可见率(%)'}}},plugins:{legend:leg,quadLines:{x:1.4,y:20,labels:['信源强·可见高','信源弱·可见高','信源强·可见低','信源弱·可见低']}}}});
+}
+</script></body></html>
